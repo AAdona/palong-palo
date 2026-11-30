@@ -570,3 +570,28 @@ Padagdag na lang sa mag G pa. Thank you!`;
   assert.equal(E2.capName("  mc'donald  o neil "), "Mc'Donald O Neil");
   assert.deepEqual(E2.parseNames(''), []);
 });
+
+test('players who have not played yet go first when asked', () => {
+  const E2 = require('../js/engine.js');
+  const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+  const run = (flag) => {
+    let hits = 0;
+    for (let t = 0; t < 30; t++) {
+      const S = E2.newSession({ courts: 1, labels: ['1'] }, names);
+      S.newFirst = flag;
+      /* A late player with a head start in the count, so normal ranking would skip them. */
+      E2.playerIn(S, 'Z');
+      S.baseline.Z = 3;
+      for (let g = 0; g < 3; g++) {
+        const m = S.matches.find((x) => !x.done);
+        E2.startMatch(S, m.id);
+        E2.setResult(S, m.id, 'a');
+        E2.fill(S);
+      }
+      if (S.matches.filter((m) => m.done).some((m) => [...m.a, ...m.b].includes('Z'))) hits++;
+    }
+    return hits;
+  };
+  assert.equal(run(true), 30, 'with the box ticked Z plays within three games');
+  assert.ok(run(false) < 30, 'without it Z is usually held back');
+});

@@ -151,7 +151,9 @@ function ranking(S, pool, st, nextN, rnd, W) {
   return pool
     .map((p) => {
       const rested = st.last[p] === undefined ? 4 : Math.min((nextN - 1 - st.last[p]) / open, 4);
-      return { p, k: ((st.played[p] || 0) + (S.baseline[p] || 0)) * g - rested * 8 + rnd() * 12 };
+      /* With "players who haven't played yet go first" on, anyone with no games yet jumps the queue. */
+      const first = S.newFirst && !st.played[p] ? -10000 : 0;
+      return { p, k: ((st.played[p] || 0) + (S.baseline[p] || 0)) * g - rested * 8 + rnd() * 12 + first };
     })
     .sort((x, y) => x.k - y.k);
 }
@@ -160,6 +162,9 @@ function ranking(S, pool, st, nextN, rnd, W) {
    combination, so fairness comes first and repeat partners or opponents break the ties. */
 function pickOne(S, pool, st, nextN, rnd, W) {
   const top = ranking(S, pool, st, nextN, rnd, W).slice(0, W && W.all ? pool.length : 7);
+  /* Players with no games yet must fill the match first, as many of the four spots as there are such players. */
+  const fresh = S.newFirst ? top.filter((x) => !st.played[x.p]).length : 0,
+    need = Math.min(4, fresh);
   let best = null,
     bs = Infinity;
   for (let i = 0; i < top.length; i++)
@@ -167,6 +172,7 @@ function pickOne(S, pool, st, nextN, rnd, W) {
       for (let k = j + 1; k < top.length; k++)
         for (let l = k + 1; l < top.length; l++) {
           const set = [top[i], top[j], top[k], top[l]];
+          if (need && set.filter((x) => !st.played[x.p]).length < need) continue;
           const plan = bestPlan(
             set.map((x) => x.p),
             st,
