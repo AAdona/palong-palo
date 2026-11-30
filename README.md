@@ -34,7 +34,7 @@ Installable on an iPhone or Android home screen and works offline after the firs
 - **Safe deletes:** removing a player or starting a new session asks first.
 - **Undo:** every change shows a loader, then a toast with Undo.
 - **Two shuffles:** the shuffle button remakes the matches that are only up next, and asks which kind. **Total shuffle** gives random teams and opponents. **Fresh partners** puts new teammates first and barely looks at games played, so someone with more games can play to make a fresh pair. It stays on for the matches made after it (the bar under On court says "Fresh partners on") until you use Total shuffle. Started or finished games are left alone.
-- **Players who haven't played yet go first:** a checkbox in the shuffle sheet. When ticked, anyone with no games yet fills the next matches before everyone else, even late arrivals. It stays on, for shuffles and for the matches made after them, until you untick it.
+- **Prioritize players with fewer games:** a checkbox in the shuffle sheet. When ticked, the players with the fewest games play next, even if that repeats a partner. It helps most with Fresh partners, which otherwise barely looks at games played. It stays on, for shuffles and for the matches made after them, until you untick it.
 
 ## Using it
 

@@ -571,27 +571,32 @@ Padagdag na lang sa mag G pa. Thank you!`;
   assert.deepEqual(E2.parseNames(''), []);
 });
 
-test('players who have not played yet go first when asked', () => {
+test('fewer games first evens out games in fresh partners mode', () => {
   const E2 = require('../js/engine.js');
-  const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
-  const run = (flag) => {
-    let hits = 0;
-    for (let t = 0; t < 30; t++) {
-      const S = E2.newSession({ courts: 1, labels: ['1'] }, names);
-      S.newFirst = flag;
-      /* A late player with a head start in the count, so normal ranking would skip them. */
-      E2.playerIn(S, 'Z');
-      S.baseline.Z = 3;
-      for (let g = 0; g < 3; g++) {
-        const m = S.matches.find((x) => !x.done);
+  const names = Array.from({ length: 11 }, (_, i) => 'P' + i);
+  const spread = (flag) => {
+    let total = 0;
+    const N = 80;
+    for (let t = 0; t < N; t++) {
+      const S = E2.newSession({ courts: 2, labels: ['1', '2'] }, names);
+      E2.reroll(S, 'partners');
+      S.fewerFirst = flag;
+      for (let g = 0; g < 14; g++) {
+        const open = S.matches.filter((x) => !x.done);
+        const m = Math.random() < 0.8 ? open[0] : open[open.length - 1];
         E2.startMatch(S, m.id);
         E2.setResult(S, m.id, 'a');
         E2.fill(S);
       }
-      if (S.matches.filter((m) => m.done).some((m) => [...m.a, ...m.b].includes('Z'))) hits++;
+      const c = {};
+      S.matches.forEach((m) => [...m.a, ...m.b].forEach((p) => (c[p] = (c[p] || 0) + 1)));
+      const v = names.map((n) => c[n] || 0);
+      total += Math.max(...v) - Math.min(...v);
     }
-    return hits;
+    return total / N;
   };
-  assert.equal(run(true), 30, 'with the box ticked Z plays within three games');
-  assert.ok(run(false) < 30, 'without it Z is usually held back');
+  const on = spread(true),
+    off = spread(false);
+  assert.ok(on <= 1.8, 'spread with the box ticked: ' + on);
+  assert.ok(on < off + 0.15, 'ticked ' + on + ' vs unticked ' + off);
 });
