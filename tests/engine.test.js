@@ -570,3 +570,33 @@ Padagdag na lang sa mag G pa. Thank you!`;
   assert.equal(E2.capName("  mc'donald  o neil "), "Mc'Donald O Neil");
   assert.deepEqual(E2.parseNames(''), []);
 });
+
+test('fewer games first evens out games in fresh partners mode', () => {
+  const E2 = require('../js/engine.js');
+  const names = Array.from({ length: 11 }, (_, i) => 'P' + i);
+  const spread = (flag) => {
+    let total = 0;
+    const N = 80;
+    for (let t = 0; t < N; t++) {
+      const S = E2.newSession({ courts: 2, labels: ['1', '2'] }, names);
+      E2.reroll(S, 'partners');
+      S.fewerFirst = flag;
+      for (let g = 0; g < 14; g++) {
+        const open = S.matches.filter((x) => !x.done);
+        const m = Math.random() < 0.8 ? open[0] : open[open.length - 1];
+        E2.startMatch(S, m.id);
+        E2.setResult(S, m.id, 'a');
+        E2.fill(S);
+      }
+      const c = {};
+      S.matches.forEach((m) => [...m.a, ...m.b].forEach((p) => (c[p] = (c[p] || 0) + 1)));
+      const v = names.map((n) => c[n] || 0);
+      total += Math.max(...v) - Math.min(...v);
+    }
+    return total / N;
+  };
+  const on = spread(true),
+    off = spread(false);
+  assert.ok(on <= 1.8, 'spread with the box ticked: ' + on);
+  assert.ok(on < off + 0.15, 'ticked ' + on + ' vs unticked ' + off);
+});

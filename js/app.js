@@ -1323,7 +1323,10 @@ function shuffleSheet() {
         'Fresh partners',
         'New teammates come first. Games played barely counts, so some players may play a little less. Stays on for the matches made after this.',
       ) +
-      '</div>',
+      '</div>' +
+      '<label class="checkrow newfirst"><input type="checkbox" id="fewerfirst" data-act="toggle-fewerfirst"' +
+      (App.S && App.S.fewerFirst ? ' checked' : '') +
+      '><span><b>Prioritize players with fewer games</b><small>The players with the fewest games play next, even if that repeats a partner. Stays on until you untick it.</small></span></label>',
   );
 }
 
@@ -1949,6 +1952,10 @@ function onAction(act, el) {
     }
     case 'shuffle':
       if (S && S.matches.some((m) => !m.done && !m.started)) openSheet({ type: 'shuffle' }, el);
+      break;
+    case 'toggle-fewerfirst':
+      App.S.fewerFirst = !App.S.fewerFirst;
+      save();
       break;
     case 'shuffle-do': {
       const mode = d.mode === 'partners' ? 'partners' : 'random';

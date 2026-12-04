@@ -21,6 +21,7 @@ const WEIGHTS = {
 };
 /* Cost of one extra game. Kept below a repeated partner so a fresh pairing can win over a one-game gap. */
 const GAME_COST = 60;
+const FEWER_FIRST_COST = 600;
 const weightsFor = (mode) => WEIGHTS[mode] || WEIGHTS.balanced;
 const pk = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 let _uid = 0;
@@ -146,7 +147,8 @@ function bestPlan(players, st, rnd, W) {
 
 /* Lower is more deserving of a game: fewer games played first, then the longest rest. */
 function ranking(S, pool, st, nextN, rnd, W) {
-  const g = (W && W.g) || GAME_COST;
+  /* With "fewer games first" on, games played outweighs any partner or opponent cost. */
+  const g = S.fewerFirst ? FEWER_FIRST_COST : (W && W.g) || GAME_COST;
   const open = Math.max(1, S.courts.filter((c) => c.open).length);
   return pool
     .map((p) => {
