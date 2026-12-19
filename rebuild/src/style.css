@@ -1429,7 +1429,8 @@ nav button {
 }
 .crow {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 60px;
+  /* The action column grows for an hour-long clock (1:02:09) or large text. */
+  grid-template-columns: 44px minmax(0, 1fr) minmax(60px, auto);
   gap: 10px;
   align-items: center;
 }
@@ -1589,6 +1590,7 @@ nav button {
 .ctime {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .ctime.over {
   color: var(--hot);
@@ -1639,7 +1641,7 @@ nav button {
 }
 @media (max-width: 370px) {
   .crow {
-    grid-template-columns: 34px minmax(0, 1fr) 52px;
+    grid-template-columns: 34px minmax(0, 1fr) minmax(52px, auto);
     gap: 6px;
   }
   .cnum b {
@@ -1897,7 +1899,7 @@ nav button {
 .panel {
   box-shadow: none;
 }
-@media (min-width: 360px) and (max-width: 540px) {
+@media (max-width: 540px) {
   .picks {
     /* Three columns on a phone at normal text size; two when the phone's text is set large. */
     grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr));
@@ -2060,4 +2062,37 @@ nav button {
   row-gap: 6px;
   height: auto;
   min-height: 40px;
+}
+
+/* Large text or narrow screens: the wordmark gives way before it touches the header buttons. */
+.brand {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.brand img {
+  flex: none;
+}
+/* Keep the setup title legible where it runs over the shuttle artwork. */
+.intro h1 {
+  text-shadow:
+    0 0 14px var(--bg),
+    0 0 4px var(--bg);
+}
+
+/* When the header is very narrow (page zoom on a small phone), show the mark instead of a clipped wordmark. */
+header .wrap {
+  container-type: inline-size;
+}
+@container (max-width: 280px) {
+  .brand {
+    font-size: 0;
+  }
+  .brand span {
+    display: none;
+  }
+  .brand img {
+    display: block;
+    margin-right: 0;
+  }
 }

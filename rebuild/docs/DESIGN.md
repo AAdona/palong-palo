@@ -99,7 +99,12 @@ Everything is at the top of `src/style.css`:
   - Long names end in "…".
   - The setup roster drops from three columns to two (its column width is set in `em`).
   - Panel headings let their links wrap to a second line.
-  - The one cosmetic issue: at 160% the "Session setup" title runs under the decorative shuttle.
+  - The court clock column grows for hour-long games (1:12:08).
+  - The setup title keeps a background-coloured halo where it crosses the shuttle artwork.
+  - Left: at 160% text the wordmark is cut at the right edge rather than overlapping the header buttons.
+- **Page zoom:** newer Android Chrome applies the system font size as page zoom, which narrows the page (150% on a 390 phone is 260 CSS px).
+  - Checked at 260 px wide: the roster uses two columns below 540 px.
+  - Below 280 px the header swaps the wordmark for the logo mark.
 - **Offline:** checked in headless Edge with the network cut (the same switch as DevTools' Offline). After one online visit the app reloads fully, starts a session and opens court sheets with no network.
 
 ## Tests
@@ -121,6 +126,7 @@ Everything is at the top of `src/style.css`:
 - **After, live view:** `after-live390.png` (the same scenario, all five courts and the counts on one screen), `after-timers390.png` (15-minute games, one over time), `after-light390.png`, `after-w320.png`, `after-w768.png`, `after-w1280.png`.
 - **After, setup:** `after-setup360.png` (three columns on a small phone; a check replaces the initials when picked, so selection isn't colour alone).
 - **After, large text (160%):** `after-large-text-live.png`, `after-large-text-setup.png`.
+- **After, page zoom (260 px wide):** `after-zoom260.png`.
 - **After, offline:** `after-offline.png` (reloaded with the network cut).
 - **After, reduced motion:** `after-reduced-motion.png` (no launch; the reveal is the compact banner).
 - **After, motion and recap:** `after-reveal-session-start.jpg`, `after-reveal-next-match.jpg`, `after-recap.jpg`.
