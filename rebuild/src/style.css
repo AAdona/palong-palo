@@ -1899,7 +1899,8 @@ nav button {
 }
 @media (min-width: 360px) and (max-width: 540px) {
   .picks {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Three columns on a phone at normal text size; two when the phone's text is set large. */
+    grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr));
     gap: 6px;
   }
   .pick {
@@ -2051,4 +2052,12 @@ nav button {
 /* Undo must stay reachable above the reveal. */
 .toast-host {
   z-index: 9;
+}
+
+/* Large phone text: let a heading's counter and links drop to a second line instead of overlapping. */
+.row.heading {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  height: auto;
+  min-height: 40px;
 }

@@ -92,6 +92,16 @@ Everything is at the top of `src/style.css`:
   - Scoring and the full court are in the court sheet (tap a court number).
   - Open/close per court moved to *Courts & session*.
 
+## Large text and offline
+
+- **Large text:** checked with every piece of text scaled to 130% and 160%, which is how phone text-size settings behave.
+  - Nothing clips and the page never scrolls sideways.
+  - Long names end in "…".
+  - The setup roster drops from three columns to two (its column width is set in `em`).
+  - Panel headings let their links wrap to a second line.
+  - The one cosmetic issue: at 160% the "Session setup" title runs under the decorative shuttle.
+- **Offline:** checked in headless Edge with the network cut (the same switch as DevTools' Offline). After one online visit the app reloads fully, starts a session and opens court sheets with no network.
+
 ## Tests
 
 `tests/arena.test.js` covers the new pure helpers (`glance`, `elapsed`, `clockText`, `waitingOnYou`, `freshMatches`). It also runs three 400-step simulated sessions (8 players on 2 courts, 23 on 4, 30 on 5) with random finishes, players leaving, returning and arriving late, and shuffles. After every step it checks:
@@ -110,5 +120,7 @@ Everything is at the top of `src/style.css`:
 - **Before:** `before-shipped-live390.jpg`, the shipped app with 30 players on 5 courts. About 2.5 courts fit on one screen.
 - **After, live view:** `after-live390.png` (the same scenario, all five courts and the counts on one screen), `after-timers390.png` (15-minute games, one over time), `after-light390.png`, `after-w320.png`, `after-w768.png`, `after-w1280.png`.
 - **After, setup:** `after-setup360.png` (three columns on a small phone; a check replaces the initials when picked, so selection isn't colour alone).
+- **After, large text (160%):** `after-large-text-live.png`, `after-large-text-setup.png`.
+- **After, offline:** `after-offline.png` (reloaded with the network cut).
 - **After, reduced motion:** `after-reduced-motion.png` (no launch; the reveal is the compact banner).
 - **After, motion and recap:** `after-reveal-session-start.jpg`, `after-reveal-next-match.jpg`, `after-recap.jpg`.
