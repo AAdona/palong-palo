@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://palong-palo.vercel.app/sitemap.xml
