@@ -17,7 +17,7 @@ import {
   DoorClosed,
 } from 'lucide-react';
 import * as E from '../js/engine';
-import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou } from './model';
+import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
 import { play } from './sound';
 import { useApp, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
 
@@ -305,7 +305,7 @@ function RowName({ m, side, i }) {
   );
 }
 function CourtRow({ slot, now, index }) {
-  const { S, edit, open } = useApp();
+  const { S, d, edit, open } = useApp();
   const m = E.pendingOn(S, slot),
     court = S.courts[slot - 1],
     playing = !!m?.started,
@@ -316,7 +316,13 @@ function CourtRow({ slot, now, index }) {
     .filter((g) => g.c === slot)
     .at(-1);
   const justWon = last && last.winner && now - last.doneAt < 1800;
-  const left = playing && S.minutes > 0 ? timeLeft(m, S.minutes, now) : null;
+  const left = playing && S.minutes > 0 && m.startedAt ? timeLeft(m, S.minutes, now) : null;
+  // Chime once when a countdown reaches zero here. A game already over time on load stays quiet.
+  const was = useRef(left);
+  useEffect(() => {
+    if (was.current > 0 && left === 0) play('next', d);
+    was.current = left;
+  }, [left]);
   return (
     <motion.article
       layout="position"
@@ -356,12 +362,12 @@ function CourtRow({ slot, now, index }) {
         {state === 'live' && (
           <>
             <span className={'ctime' + (left === 0 ? ' over' : '')} role="timer">
-              {left === null ? clockText(elapsed(m, now)) : left ? clockText(left) : 'Time'}
+              {!m.startedAt ? 'LIVE' : left === null ? clockText(elapsed(m, now)) : left ? clockText(left) : 'Time'}
             </span>
             <button
               className="act"
               // The trophy appears where Start game was: ignore the second tap of a double tap.
-              onClick={() => Date.now() - m.startedAt > 700 && open('result', { id: m.id })}
+              onClick={() => !tapIsEcho(m, Date.now()) && open('result', { id: m.id })}
               aria-label={'Pick winner on ' + label}
             >
               <Trophy />

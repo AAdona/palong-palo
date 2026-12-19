@@ -135,3 +135,16 @@ export function freshMatches(before, after) {
   const seen = new Set(before.matches.map((m) => m.id));
   return after.matches.filter((m) => !m.started && !m.done && !seen.has(m.id)).sort((x, y) => x.c - y.c);
 }
+/* What the reveal should show after an action, from the saved data before and after it.
+   Same session: only matches the engine just made. Different session: all of its matches. */
+export function toReveal(before, after) {
+  if (!after?.S || after.view === 'setup' || after.S.finished) return [];
+  const same = before?.S && before.S.id === after.S.id;
+  return freshMatches(same ? before.S : { matches: [] }, after.S);
+}
+/* The trophy appears where Start game was. A tap within 0.7 s of starting is the second half of
+   a double tap. Missing or future start times never block the button. */
+export function tapIsEcho(m, now) {
+  const age = now - m.startedAt;
+  return age >= 0 && age < 700;
+}

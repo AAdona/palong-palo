@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { glance, elapsed, clockText, waitingOnYou, freshMatches } from '../src/model.js';
+import { glance, elapsed, clockText, waitingOnYou, freshMatches, toReveal, tapIsEcho } from '../src/model.js';
 
 const names = (n) => Array.from({ length: n }, (_, i) => 'P' + (i + 1));
 const session = (players, courts) =>
@@ -114,3 +114,25 @@ function countBusyAway(S) {
   const left = new Set(S.left || []);
   return S.matches.filter((m) => !m.done).flatMap((m) => [...m.a, ...m.b]).filter((n) => left.has(n)).length;
 }
+
+test('a new session reveals all its matches; resuming the same session reveals nothing old', () => {
+  const S = session(12, 2);
+  const setup = { view: 'setup', S: null };
+  const live = { view: 'schedule', S };
+  assert.equal(toReveal(setup, live).length, 2, 'session start shows every court');
+  const back = { view: 'setup', S };
+  assert.equal(toReveal(back, live).length, 0, 'resume shows nothing already made');
+  const other = { view: 'schedule', S: session(12, 2) };
+  assert.equal(toReveal(live, other).length, 2, 'a different session counts as new');
+  assert.equal(toReveal(live, { view: 'setup', S }).length, 0, 'never on the setup screen');
+  const done = structuredClone(S);
+  E.finishSession(done);
+  assert.equal(toReveal(live, { view: 'schedule', S: done }).length, 0, 'never on the podium');
+});
+test('only the second tap of a quick double tap is ignored', () => {
+  const t = 1_000_000;
+  assert.equal(tapIsEcho({ startedAt: t - 200 }, t), true);
+  assert.equal(tapIsEcho({ startedAt: t - 900 }, t), false);
+  assert.equal(tapIsEcho({}, t), false, 'old sessions without a start time still work');
+  assert.equal(tapIsEcho({ startedAt: t + 60_000 }, t), false, 'a clock moved backwards still works');
+});

@@ -103,7 +103,13 @@ export function Dialog({ title, children }) {
 export function RosterPick({ name, selected, action }) {
   return (
     <motion.button layout className="pick" aria-pressed={selected} onClick={action}>
-      <Avatar name={name} />
+      {selected ? (
+        <span aria-hidden="true" className="avatar on">
+          <Check size={15} strokeWidth={3.4} />
+        </span>
+      ) : (
+        <Avatar name={name} />
+      )}
       <span>{name}</span>
       <i>{selected && <Check size={14} strokeWidth={3.4} />}</i>
     </motion.button>

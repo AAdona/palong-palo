@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor, Undo2 } from 'lucide-react';
 import * as E from '../js/engine';
-import { load, key, nextMatch, freshMatches } from './model';
+import { load, key, nextMatch, toReveal } from './model';
 import { Context, IconButton } from './ui';
 import { unlock, play, notifyTurn } from './sound';
 import Setup from './Setup';
@@ -112,8 +112,7 @@ function App() {
     const dialogStays = keep && document.querySelector('dialog[open]');
     if (!keep && document.querySelector('dialog[open]')) close();
     // Reveal what the engine just made. The state above is already final; this is display only.
-    const before = d.view === 'setup' || !d.S ? { matches: [] } : d.S;
-    const fresh = a.view !== 'setup' && a.S && !a.S.finished ? freshMatches(before, a.S) : [];
+    const fresh = toReveal(d, a);
     const pref = a.reveal ?? 'full';
     if (fresh.length && pref !== 'off') {
       const calm = pref === 'compact' || dialogStays || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -234,6 +233,12 @@ function App() {
       <AnimatePresence>
         {reveal && <Reveal key={reveal.id} reveal={reveal} dismiss={() => setReveal(null)} />}
       </AnimatePresence>
+      {/* Always mounted, so screen readers hear each reveal. */}
+      <p className="sr-only" role="status">
+        {reveal?.matches
+          .map((m) => 'Court ' + m.label + ': ' + m.a.join(' and ') + ' versus ' + m.b.join(' and '))
+          .join('. ')}
+      </p>
       <AnimatePresence>{launch && <Launch done={launched} />}</AnimatePresence>
       <div className="toast-host" role="status">
         {toast && !sheet && (

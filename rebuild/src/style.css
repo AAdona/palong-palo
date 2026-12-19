@@ -1612,7 +1612,8 @@ nav button {
   border: 0;
   background: var(--lime);
   color: var(--on-lime);
-  animation: pulse 2.3s infinite;
+  /* A few beats to draw the eye, then still: no endless repaint while courts wait. */
+  animation: pulse 2.3s 3;
 }
 @media (hover: hover) {
   .who:hover,
@@ -1887,6 +1888,7 @@ nav button {
   font-style: italic;
   font-weight: 800;
 }
+.avatar.on,
 .pick[aria-pressed='true'] .avatar {
   background: var(--lime);
   color: var(--on-lime);
@@ -1914,6 +1916,13 @@ nav button {
   }
   .pick i {
     display: none;
+  }
+  .pick > span:last-of-type {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }
 .bench {
@@ -2037,4 +2046,9 @@ nav button {
 }
 .sheet .court h2 {
   display: none;
+}
+
+/* Undo must stay reachable above the reveal. */
+.toast-host {
+  z-index: 9;
 }

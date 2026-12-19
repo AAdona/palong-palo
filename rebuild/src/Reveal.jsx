@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 /* The matchmaking reveal. It only shows matches that are already saved: closing it, or never
    seeing it, changes nothing. A tap anywhere dismisses it at once. */
 const ease = [0.16, 1, 0.3, 1];
-const say = (m) => 'Court ' + m.label + ': ' + m.a.join(' and ') + ' versus ' + m.b.join(' and ');
 
 function Card({ m, i, big }) {
   const t = i * 0.16;
@@ -87,20 +86,17 @@ export default function Reveal({ reveal, dismiss }) {
     const id = setTimeout(dismiss, (full ? 2300 : 2800) + matches.length * 160);
     return () => clearTimeout(id);
   }, [reveal]);
-  const label = matches.map(say).join('. ');
   if (!full)
     return (
       <motion.div
+        aria-hidden="true"
         className="rv-compact"
         initial={{ y: -40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.26, ease }}
       >
-        <span className="sr-only" role="status">
-          {label}
-        </span>
         {matches.map((m) => (
-          <p key={m.id} aria-hidden="true">
+          <p key={m.id}>
             <b>{m.label}</b>
             <span>{m.a.join(' & ')}</span>
             <i>vs</i>
@@ -120,9 +116,6 @@ export default function Reveal({ reveal, dismiss }) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
     >
-      <span className="sr-only" role="status">
-        {label}
-      </span>
       <motion.span
         className="rv-kicker"
         initial={{ opacity: 0, letterSpacing: '0.5em' }}

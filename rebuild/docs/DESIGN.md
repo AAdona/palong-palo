@@ -16,7 +16,7 @@ The design system and motion language for the live session app. Chosen from thre
 
 Player avatars are neutral initials, not rainbow pastels. Status is never colour alone: every court row has a word (LIVE, READY, WAIT, SHUT), and every player row in Players says *Playing · Court 3*, *Up next · Court 5*, *Resting* or *Away*, with a dot whose shape differs.
 
-The light theme (Settings → Appearance) uses the same roles in darker shades for bright halls. All text pairs pass WCAG AA. The tightest are light-mode cyan names on the court at 4.9:1 and dark-mode coral at 5.9:1.
+The light theme (Settings → Appearance) uses the same roles in darker shades for bright halls. The 15 text pairs checked all pass WCAG AA. The tightest are light-mode cyan names on the court at 4.9:1 and dark-mode coral at 5.9:1.
 
 ## Type
 
@@ -54,14 +54,16 @@ Everything is at the top of `src/style.css`:
 | **Box score** | `src/Live.jsx` (`Podium`) | The session recap's totals count up from 0 to the real figure. |
 | **Bench** | `.bench` | Resting players as compact pills showing their games played. Players fly between bench and court via shared layout ids. |
 | **Win sweep** | `.sweep` | A lime band crosses the court row when a winner is recorded. |
+| **Countdown** | `CourtRow` | With a match length set, the row counts down, turns amber at *Time*, and chimes once when it reaches zero. |
 
 ## Motion rules
 
 1. **State first, animation second.** Every action saves before anything moves. The reveal is computed by comparing the saved state before and after (`freshMatches`), so it can only show real engine results. Dismissing it, missing it or turning it off changes nothing.
 2. **Never wait on an animation.**
-   - The reveal closes on any tap and on its own after about 2.3 s.
+   - The reveal closes on any tap and on its own after 2.3 s plus 0.16 s per match (about 3.1 s for a 5-court start).
    - The launch closes on any tap, plays at most once per browser session, and lasts about 1.35 s.
-   - *Undo* cancels a reveal.
+   - *Undo* cancels a reveal, and the Undo toast sits above it.
+   - A second tap within 0.7 s of *Start game* is ignored, so a double tap can't open the winner sheet.
 3. **Three reveal modes** (Settings → Match reveal):
    - *Full*, the default.
    - *Compact*: a top banner that never blocks taps.
@@ -73,8 +75,9 @@ Everything is at the top of `src/style.css`:
    - Framer Motion drops transforms (`MotionConfig reducedMotion="user"`).
    - The global CSS rule removes keyframe animations, confetti and the shuttle.
    - The count-up shows the final figure straight away.
+   - Screen readers hear each reveal through a live region that is always mounted.
 5. **Cheap to run:**
-   - Only transform and opacity animate.
+   - Movement uses transform and opacity. The one exception is the glow on a READY court's Start button, which animates box-shadow for three beats and then stops.
    - One shared 1 s tick drives every clock.
    - There are no blur filters; the dialog backdrop is a plain dim.
    - Clocks always compute from saved start times, so backgrounding the phone can't make them drift.
@@ -82,7 +85,8 @@ Everything is at the top of `src/style.css`:
 
 ## What the redesign did not change
 
-- **The scheduling engine** (`js/engine.js`): not a single line.
+- **The scheduling engine** (`js/`): not a single line (`git diff 80dee77 -- rebuild/js` is empty).
+- **The offline worker** (`scripts/`): unchanged.
 - **Storage keys, backup format, migration.**
 - **Every feature of the rebuild** is still reachable:
   - Scoring and the full court are in the court sheet (tap a court number).
@@ -94,15 +98,17 @@ Everything is at the top of `src/style.css`:
 
 - no player is double-booked;
 - the counts agree with the engine;
-- the reveal only ever shows new, unstarted matches;
+- the reveal only ever shows new, unstarted matches, and resuming a session never replays old ones;
 - the ready banner names only unstarted courts.
 
-`npm test`: 61 tests, all passing.
+`npm test`: 63 tests, all passing.
 
 ## Screens
 
 `docs/screens/` holds before and after captures:
 
 - **Before:** `before-shipped-live390.jpg`, the shipped app with 30 players on 5 courts. About 2.5 courts fit on one screen.
-- **After, live view:** `after-live390.png` (the same scenario, all five courts and the counts on one screen), `after-light390.png`, `after-w320.png`, `after-w768.png`, `after-w1280.png`.
+- **After, live view:** `after-live390.png` (the same scenario, all five courts and the counts on one screen), `after-timers390.png` (15-minute games, one over time), `after-light390.png`, `after-w320.png`, `after-w768.png`, `after-w1280.png`.
+- **After, setup:** `after-setup360.png` (three columns on a small phone; a check replaces the initials when picked, so selection isn't colour alone).
+- **After, reduced motion:** `after-reduced-motion.png` (no launch; the reveal is the compact banner).
 - **After, motion and recap:** `after-reveal-session-start.jpg`, `after-reveal-next-match.jpg`, `after-recap.jpg`.
