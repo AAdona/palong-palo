@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm test` for the scheduling, archive, migration, timer and scoring tests.
+Open the URL printed by Vite. Run `npm test` for the scheduling, archive, migration, timer, scoring and dashboard tests.
 
 For an installable production preview run
 
@@ -28,7 +28,7 @@ Serve `dist/` at the root of its own origin. On Vercel set the project root to `
 1. Select four or more players, or use **Paste list** for a chat list. The pencil edits the permanent roster. Court numbers must be unique from 1 to 99.
 2. Choose one to five courts. If you want a countdown, enable **Match timer** and adjust the minutes. The default is 15. Start the session.
 3. Tap an assigned name before the game to rest, swap or mark someone out. **Players** also supports late arrivals and returning players. Tap a player in that list for teammate history.
-4. Tap **Start game** on the court when play begins. **Score** adds optional point controls. The timer follows the saved start time. Neither points nor time selects a winner. **Pick winner** advances play.
+4. Every court is one row on the live screen: its number, the four players on their sides, and one button. Tap **▶** (Start game) when play begins; the row turns lime and a clock runs from the saved start time. Tap the **trophy** to pick the winner, which advances play. Tap the court number for the full court, where **Score** adds optional point controls. Neither points nor time selects a winner. When the engine makes new matches, a short reveal shows them; tap to skip, or choose Compact or Off in Settings → Match reveal.
 5. Tap a name during play to correct who played. Tap a completed game under **Played** to correct players or change a result. Clearing a winner requires the original players and court to be available.
 6. Use **Finish session** for the podium, awards and copyable recap. Unstarted assignments are dropped. Remaining games can still be scored. **Back to games** resumes rotation.
 
@@ -41,6 +41,9 @@ The original storage keys are read once if available on the same origin. Saves g
 The version 1 JSON format preserves the roster, teams and winners. An imported session with the same ID replaces a saved copy only if it has more recorded games. The full current session, timer and optional points stay in browser storage. Point totals and countdowns are outside the original archive format. Back up before clearing browser data.
 
 ## Change the design or rules
+
+The design system, motion rules and component list are in [docs/DESIGN.md](docs/DESIGN.md).
+
 
 - **Colors** live at the top of `src/style.css`. Edit the dark, light and system-light blocks together. The main accent uses `--lime` and `--accent`. The shuttle illustration is in `src/Artwork.jsx`.
 - **Rotation** lives in `js/engine.js`. Adjust `WEIGHTS`, `ranking`, `pickOne` and `pickMany` there. Each open court holds at most one assignment. Free players exclude all queued and playing participants. Ranking uses assigned games plus the late-entry adjustment, rest measured in match sequence numbers and small random variation. Balanced selection considers up to seven candidates for one court. Two courts optimize the top eight together. Larger batches fill sequentially. Fresh Partners considers all free players and stays on until Total Shuffle. Total Shuffle ignores past pairings for that shuffle only. Winners never receive scheduling priority.

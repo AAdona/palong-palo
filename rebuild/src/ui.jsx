@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { animate, useReducedMotion } from 'framer-motion';
 import { motion } from 'framer-motion';
 import { X, Check, Minus, Plus } from 'lucide-react';
-import { defaults } from './model';
 
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
@@ -28,26 +28,10 @@ export function CourtIcon() {
     </svg>
   );
 }
+/* Initials only: colour is kept for meaning (live, team B, waiting), not decoration. */
 export function Avatar({ name }) {
-  const colors = [
-    '#bef58c',
-    '#b3c9ff',
-    '#ffc499',
-    '#d9baff',
-    '#7fe2d8',
-    '#ffb2ca',
-    '#f8d97d',
-    '#99d6ff',
-    '#b1e4ba',
-    '#ffaf99',
-  ];
-  const i = defaults.indexOf(name);
   return (
-    <span
-      aria-hidden="true"
-      className="avatar"
-      style={{ background: colors[i < 0 ? name.charCodeAt(0) % 10 : i] }}
-    >
+    <span aria-hidden="true" className="avatar">
       {Array.from(name)[0]?.toUpperCase()}
     </span>
   );
@@ -132,5 +116,38 @@ export function Confetti() {
         <i key={i} style={{ '--i': i, '--x': ((i * 47) % 100) + '%', '--delay': (i % 9) * 0.05 + 's' }} />
       ))}
     </div>
+  );
+}
+/* Counts up to a real value once. Screen readers get the true figure from the start, and a
+   safety timer lands on it even if animation frames never run (background tab, slow phone). */
+export function CountUp({ value, suffix = '', delay = 0 }) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (reduced || document.hidden) return setShown(value);
+    setShown(0);
+    const run = animate(0, value, {
+      duration: 0.9,
+      delay,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => setShown(Math.round(v)),
+    });
+    const safety = setTimeout(() => setShown(value), (delay + 1.2) * 1000);
+    return () => {
+      run.stop();
+      clearTimeout(safety);
+    };
+  }, [value]);
+  return (
+    <>
+      <span aria-hidden="true">
+        {shown}
+        {suffix}
+      </span>
+      <span className="sr-only">
+        {value}
+        {suffix}
+      </span>
+    </>
   );
 }

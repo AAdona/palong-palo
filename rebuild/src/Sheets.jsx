@@ -167,7 +167,15 @@ function Players() {
       <NameForm late />
       {E.allNames(S).map((n) => {
         const p = sm.per[n],
-          on = S.active.includes(n);
+          on = S.active.includes(n),
+          at = E.locate(S, n);
+        const [tone, where] = !on
+          ? ['away', 'Away']
+          : at
+            ? at.m.started
+              ? ['live', 'Playing · Court ' + E.courtLabel(S, at.m.c)]
+              : ['next', 'Up next · Court ' + E.courtLabel(S, at.m.c)]
+            : ['rest', 'Resting'];
         return (
           <div className="list" key={n}>
             <button className="profile" onClick={() => open('details', { name: n })}>
@@ -175,7 +183,7 @@ function Players() {
               <div>
                 {n}
                 <small>
-                  {p.played} games · {p.w}W {p.l}L · {p.faced.size} faced
+                  <span className={'status ' + tone}>{where}</span> · {p.played} games · {p.w}W {p.l}L
                 </small>
               </div>
             </button>

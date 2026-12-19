@@ -19,7 +19,7 @@ import {
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou } from './model';
 import { play } from './sound';
-import { useApp, Avatar, Stepper, Confetti, IconButton, CourtIcon } from './ui';
+import { useApp, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
 
 function Shuttle() {
   const field = useRef();
@@ -358,7 +358,12 @@ function CourtRow({ slot, now, index }) {
             <span className={'ctime' + (left === 0 ? ' over' : '')} role="timer">
               {left === null ? clockText(elapsed(m, now)) : left ? clockText(left) : 'Time'}
             </span>
-            <button className="act" onClick={() => open('result', { id: m.id })} aria-label={'Pick winner on ' + label}>
+            <button
+              className="act"
+              // The trophy appears where Start game was: ignore the second tap of a double tap.
+              onClick={() => Date.now() - m.startedAt > 700 && open('result', { id: m.id })}
+              aria-label={'Pick winner on ' + label}
+            >
               <Trophy />
             </button>
           </>
@@ -464,9 +469,27 @@ function Podium() {
           <h1 tabIndex={-1}>
             Session recap<span>.</span>
           </h1>
-          <p>{totals}</p>
         </div>
       </div>
+      <dl className="boxscore mb-5">
+        {[
+          ['Games', w.games],
+          ['Players', w.players],
+          w.minutes ? ['Minutes', w.minutes] : null,
+          ['Pairs met', w.pairMet, '/' + w.pairTotal],
+          ['Opponents faced', w.oppPct, '%'],
+        ]
+          .filter(Boolean)
+          .map(([k, v, tail = ''], i) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>
+                <CountUp value={v} delay={0.15 + i * 0.08} />
+                {tail && <small aria-hidden="true">{tail}</small>}
+              </dd>
+            </div>
+          ))}
+      </dl>
       <div className="row flex-wrap mb-5">
         <button className="secondary" onClick={() => edit(E.resumeSession, 'Session resumed')}>
           Back to games
@@ -574,8 +597,9 @@ export default function Live({ turn }) {
       <section className="panel mt-5">
         <h2>
           <Armchair /> Resting <span className="counter">{free.length}</span>
+          <small className="ml-auto bench-key">games played</small>
         </h2>
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="bench mt-4">
           {free.map((name) => (
             <motion.button
               layout="position"
@@ -587,7 +611,10 @@ export default function Live({ turn }) {
             >
               <Avatar name={name} />
               {name}
-              <small>{sm.per[name].played} played</small>
+              <small>
+                {sm.per[name].played}
+                <span className="sr-only"> games played</span>
+              </small>
             </motion.button>
           ))}
           {!free.length && (

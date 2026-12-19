@@ -64,3 +64,53 @@ test('a shuffle reveals the remade matches but a started game is not re-revealed
   assert.ok(fresh.every((m) => !m.started));
   assert.ok(fresh.every((m) => m.c === 2));
 });
+
+/* Scenario simulation: courts finish in random order, players leave, return and arrive late.
+   After every step the dashboard helpers must agree with the engine. */
+function rng(seed) {
+  let a = seed;
+  return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+for (const [players, courts] of [[8, 2], [23, 4], [30, 5]]) {
+  test('dashboard stays consistent over a long session: ' + players + ' players, ' + courts + ' courts', () => {
+    const r = rng(players * 31 + courts);
+    let S = session(players, courts);
+    let late = 0;
+    for (let step = 0; step < 400; step++) {
+      const before = structuredClone(S);
+      const open = S.matches.filter((m) => !m.done);
+      const roll = r();
+      if (roll < 0.45 && open.length) {
+        const m = open[Math.floor(r() * open.length)];
+        if (!m.started) E.startMatch(S, m.id);
+        else {
+          E.setResult(S, m.id, r() < 0.5 ? 'a' : 'b');
+          E.fill(S);
+        }
+      } else if (roll < 0.55 && S.active.length > 5) {
+        E.playerOut(S, S.active[Math.floor(r() * S.active.length)]);
+      } else if (roll < 0.65 && S.left?.length) {
+        E.playerIn(S, S.left[0]);
+      } else if (roll < 0.68) {
+        E.playerIn(S, 'Late' + ++late);
+      } else if (roll < 0.72 && open.some((m) => !m.started)) {
+        E.reroll(S, r() < 0.5 ? 'random' : 'partners');
+      }
+      const g = glance(S);
+      assert.equal(g.playing + g.upNext + g.resting, S.active.length + countBusyAway(S), 'step ' + step);
+      assert.equal(g.away, (S.left || []).length);
+      const busy = S.matches.filter((m) => !m.done).flatMap((m) => [...m.a, ...m.b]);
+      assert.equal(new Set(busy).size, busy.length, 'nobody double booked at step ' + step);
+      for (const m of freshMatches(before, S)) {
+        assert.ok(!m.started && !m.done, 'only unstarted matches are revealed');
+        assert.ok(!before.matches.some((x) => x.id === m.id), 'never re-reveal a match');
+      }
+      for (const slot of waitingOnYou(S)) assert.ok(!E.pendingOn(S, slot).started);
+    }
+  });
+}
+/* A player marked out mid-game stays on court until it ends, so they are both away and playing. */
+function countBusyAway(S) {
+  const left = new Set(S.left || []);
+  return S.matches.filter((m) => !m.done).flatMap((m) => [...m.a, ...m.b]).filter((n) => left.has(n)).length;
+}
