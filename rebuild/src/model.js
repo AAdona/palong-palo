@@ -100,3 +100,38 @@ export function participation(S) {
   const base = rows.some((r) => !r.late) ? rows.filter((r) => !r.late) : rows;
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
 }
+
+/* ---------- Electric Arena dashboard helpers (pure, no DOM) ---------- */
+const players = (m) => [...m.a, ...m.b];
+/* Where every active player is right now. Each one is counted once. */
+export function glance(S) {
+  const open = S.matches.filter((m) => !m.done);
+  const playing = open.filter((m) => m.started).flatMap(players).length;
+  const upNext = open.filter((m) => !m.started).flatMap(players).length;
+  return { playing, upNext, resting: E.freePlayers(S).length, away: (S.left || []).length };
+}
+export function elapsed(m, now) {
+  return m?.started && m.startedAt ? Math.max(0, Math.floor((now - m.startedAt) / 1000)) : 0;
+}
+export function clockText(sec) {
+  const h = Math.floor(sec / 3600),
+    m = Math.floor((sec % 3600) / 60),
+    s = String(sec % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
+}
+/* Court slots whose next match is assigned and waiting for Start game. */
+export function waitingOnYou(S) {
+  return S.courts
+    .map((c, i) => i + 1)
+    .filter((slot) => {
+      const m = E.pendingOn(S, slot);
+      return m && !m.started;
+    });
+}
+/* Matches to reveal: up next in the new state and absent from the old one. Reads both states
+   only; the reveal is decoration on top of a state that is already saved. */
+export function freshMatches(before, after) {
+  if (!before || !after) return [];
+  const seen = new Set(before.matches.map((m) => m.id));
+  return after.matches.filter((m) => !m.started && !m.done && !seen.has(m.id)).sort((x, y) => x.c - y.c);
+}

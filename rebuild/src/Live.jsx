@@ -17,7 +17,7 @@ import {
   DoorClosed,
 } from 'lucide-react';
 import * as E from '../js/engine';
-import { timeLeft, score, sides } from './model';
+import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou } from './model';
 import { play } from './sound';
 import { useApp, Avatar, Stepper, Confetti, IconButton, CourtIcon } from './ui';
 
@@ -103,8 +103,8 @@ function Clock({ m }) {
     </span>
   );
 }
-function Pair({ m, side }) {
-  const { S, edit, open, d } = useApp();
+function Pair({ m, side, detail }) {
+  const { S, edit, act, open, d } = useApp();
   const team = m[side],
     times = S.matches.filter(
       (x) => x !== m && (x.started || x.done) && sides.some((s) => team.every((n) => x[s].includes(n))),
@@ -113,8 +113,8 @@ function Pair({ m, side }) {
     <div className="team">
       {team.map((name) => (
         <motion.button
-          layout="position"
-          layoutId={'player-' + name}
+          layout={detail ? false : 'position'}
+          layoutId={detail ? undefined : 'player-' + name}
           key={name}
           className={name === d.me ? 'mine' : ''}
           onClick={() => open(m.started ? 'fix' : 'swap', { name, id: m.id })}
@@ -139,10 +139,12 @@ function Pair({ m, side }) {
             max={Infinity}
             label={'score for ' + team.join(' and ')}
             change={(v) =>
-              edit(
-                (s) => score(E.findMatch(s, m.id), side, v - m.points[side]),
+              act(
+                (a) => score(E.findMatch(a.S, m.id), side, v - m.points[side]),
                 'Score updated',
                 v > m.points[side] ? 'hit' : 'undo',
+                true,
+                true,
               )
             }
           />
@@ -151,8 +153,8 @@ function Pair({ m, side }) {
     </div>
   );
 }
-function Court({ slot }) {
-  const { S, edit, open } = useApp();
+export function Court({ slot, detail }) {
+  const { S, edit, act, open } = useApp();
   const m = E.pendingOn(S, slot),
     court = S.courts[slot - 1],
     playing = m?.started;
@@ -193,9 +195,9 @@ function Court({ slot }) {
         {m ? (
           <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <div className={'field ' + (playing ? '' : 'upcoming')}>
-              <Pair m={m} side="a" />
+              <Pair m={m} side="a" detail={detail} />
               <span className="vs">VS</span>
-              <Pair m={m} side="b" />
+              <Pair m={m} side="b" detail={detail} />
               {playing && <Shuttle />}
             </div>
             <div className="row mt-4">
@@ -203,9 +205,15 @@ function Court({ slot }) {
                 <button
                   className="secondary"
                   onClick={() =>
-                    edit((s) => {
-                      E.findMatch(s, m.id).points = { a: 0, b: 0 };
-                    }, 'Point scoring enabled')
+                    act(
+                      (a) => {
+                        E.findMatch(a.S, m.id).points = { a: 0, b: 0 };
+                      },
+                      'Point scoring enabled',
+                      'tap',
+                      true,
+                      true,
+                    )
                   }
                 >
                   <Plus /> Score
@@ -231,6 +239,141 @@ function Court({ slot }) {
           </div>
         )}
       </AnimatePresence>
+    </motion.article>
+  );
+}
+
+/* One shared 1 s tick for every clock on screen. Times are always computed from the saved
+   start time, so backgrounding the app cannot make them drift. */
+function useNow(active) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => setNow(Date.now());
+    const id = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [active]);
+  return now;
+}
+function Count({ value, label, tone = '' }) {
+  return (
+    <div className={'stat ' + tone}>
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.b
+          key={value}
+          initial={{ y: -14, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 14, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {value}
+        </motion.b>
+      </AnimatePresence>
+      <span>{label}</span>
+    </div>
+  );
+}
+function Glance() {
+  const { S } = useApp(),
+    g = glance(S);
+  return (
+    <section className="glance" aria-label="Session at a glance">
+      <Count value={g.playing} label="Playing" tone="live" />
+      <Count value={g.upNext} label="Up next" tone={g.upNext ? 'next' : ''} />
+      <Count value={g.resting} label="Resting" />
+      <Count value={g.away} label="Away" />
+    </section>
+  );
+}
+function RowName({ m, side, i }) {
+  const { open, d } = useApp(),
+    name = m[side][i];
+  return (
+    <motion.button
+      layout="position"
+      layoutId={'player-' + name}
+      className={'who ' + side + (name === d.me ? ' mine' : '')}
+      onClick={() => open(m.started ? 'fix' : 'swap', { name, id: m.id })}
+      aria-label={name + (m.started ? ', correct who played' : ', rest or swap')}
+    >
+      <span>{name}</span>
+    </motion.button>
+  );
+}
+function CourtRow({ slot, now, index }) {
+  const { S, edit, open } = useApp();
+  const m = E.pendingOn(S, slot),
+    court = S.courts[slot - 1],
+    playing = !!m?.started,
+    label = 'Court ' + court.label;
+  const state = playing ? 'live' : m ? 'next' : court.open ? 'wait' : 'shut';
+  const tag = { live: court.open ? 'LIVE' : 'LAST', next: 'READY', wait: 'WAIT', shut: 'SHUT' }[state];
+  const last = E.finished(S)
+    .filter((g) => g.c === slot)
+    .at(-1);
+  const justWon = last && last.winner && now - last.doneAt < 1800;
+  const left = playing && S.minutes > 0 ? timeLeft(m, S.minutes, now) : null;
+  return (
+    <motion.article
+      layout="position"
+      className={'crow ' + state}
+      initial={{ opacity: 0, x: -14 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.42, delay: index * 0.05, ease: [0.16, 1, 0.3, 1] }}
+      aria-label={label + ', ' + { live: 'playing', next: 'up next', wait: 'waiting for players', shut: 'closed' }[state]}
+    >
+      <button className="cnum" onClick={() => open('court', { slot })} aria-label={'Open ' + label}>
+        <b>{court.label}</b>
+        <small>{tag}</small>
+      </button>
+      <div className="mini">
+        {justWon && <i key={last.id} className="sweep" aria-hidden="true" />}
+        {m ? (
+          <>
+            <div className="side">
+              <RowName m={m} side="a" i={0} />
+              <RowName m={m} side="a" i={1} />
+            </div>
+            <div className="side">
+              <RowName m={m} side="b" i={0} />
+              <RowName m={m} side="b" i={1} />
+            </div>
+            {m.points && (
+              <span className="mscore" aria-label={'Score ' + m.points.a + ' to ' + m.points.b}>
+                {m.points.a}–{m.points.b}
+              </span>
+            )}
+          </>
+        ) : (
+          <p className="idle">{court.open ? 'Waiting for four free players' : 'Court closed'}</p>
+        )}
+      </div>
+      <div className="cact">
+        {state === 'live' && (
+          <>
+            <span className={'ctime' + (left === 0 ? ' over' : '')} role="timer">
+              {left === null ? clockText(elapsed(m, now)) : left ? clockText(left) : 'Time'}
+            </span>
+            <button className="act" onClick={() => open('result', { id: m.id })} aria-label={'Pick winner on ' + label}>
+              <Trophy />
+            </button>
+          </>
+        )}
+        {state === 'next' && (
+          <button
+            className="act go"
+            onClick={() => edit((s) => E.startMatch(s, m.id), label + ' started', 'start')}
+            aria-label={'Start game on ' + label}
+          >
+            <Play fill="currentColor" />
+          </button>
+        )}
+        {(state === 'wait' || state === 'shut') && <span className="ctime dim">—</span>}
+      </div>
     </motion.article>
   );
 }
@@ -382,22 +525,21 @@ function Podium() {
 }
 export default function Live({ turn }) {
   const { S, d, open, edit, confirm } = useApp();
+  const now = useNow(!S.finished);
   if (S.finished) return <Podium />;
   const sm = E.summarize(S),
     free = E.freePlayers(S),
     queued = S.matches.some((m) => !m.started && !m.done);
+  const waiting = waitingOnYou(S).map((slot) => E.courtLabel(S, slot));
   return (
     <>
       <div className="live-intro row">
-        <div>
-          <h1 tabIndex={-1}>
-            On court<span>.</span>
-          </h1>
-          <p>
-            {S.active.length} players · {S.courts.filter((c) => c.open).length} open · {E.finished(S).length}{' '}
-            played
-          </p>
-        </div>
+        <h1 tabIndex={-1}>
+          On court<span>.</span>
+        </h1>
+        <span className="sclock" aria-label="Session length">
+          {clockText(Math.floor((now - S.created) / 1000))}
+        </span>
         <div className="row">
           <IconButton label="Shuffle matches" disabled={!queued} onClick={() => open('shuffle')}>
             <Shuffle />
@@ -407,14 +549,26 @@ export default function Live({ turn }) {
           </IconButton>
         </div>
       </div>
+      <Glance />
       {turn && (
-        <div role="status" className="resume mb-4">
+        <div role="status" className="resume mb-3">
           {d.me}, you’re up next on Court {E.courtLabel(S, turn.c)}!
         </div>
       )}
-      <div className="courts">
+      <div className="attention" role="status">
+        {waiting.length > 0 && (
+          <motion.p key={waiting.join()} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+            <Play fill="currentColor" />
+            <span>
+              <b>Court{waiting.length > 1 ? 's ' : ' '}{waiting.join(', ')}</b>{' '}
+              {waiting.length > 1 ? 'are' : 'is'} ready. Start when they walk on.
+            </span>
+          </motion.p>
+        )}
+      </div>
+      <div className="rows">
         {S.courts.map((c, i) => (
-          <Court key={i} slot={i + 1} />
+          <CourtRow key={i} slot={i + 1} now={now} index={i} />
         ))}
       </div>
       <section className="panel mt-5">

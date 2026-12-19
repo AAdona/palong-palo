@@ -21,7 +21,7 @@ import Archive from '../js/history';
 import { useApp, Dialog, IconButton, Avatar, Toggle } from './ui';
 import { archiveCurrent, courtLabels, rename, same, participation, sides } from './model';
 import { Numbers } from './Setup';
-import { Standings } from './Live';
+import { Standings, Court } from './Live';
 import { play } from './sound';
 
 function NameForm({ from, late = false }) {
@@ -397,6 +397,24 @@ function Courts() {
           >
             Save numbers
           </button>
+          {S.courts.length > 1 && (
+            <>
+              <h3 className="mt-2">Open courts</h3>
+              {S.courts.map((c, i) => (
+                <div className="row list" key={i}>
+                  <b className="mr-auto">Court {c.label}</b>
+                  <small>{c.open ? 'Open' : 'Closed'}</small>
+                  <Toggle
+                    label={'Court ' + c.label + ' open'}
+                    on={c.open}
+                    action={() =>
+                      edit((s) => E.setCourtOpen(s, i + 1, !c.open), 'Court ' + c.label + (c.open ? ' closed' : ' opened'))
+                    }
+                  />
+                </div>
+              ))}
+            </>
+          )}
           {S.courts.length < E.MAX_COURTS && (
             <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join')}>
               <Plus /> Add court
@@ -607,6 +625,22 @@ function Settings() {
           </button>
         ))}
       </div>
+      <h3>Match reveal</h3>
+      <div className="options mb-2">
+        {[
+          ['full', 'Full'],
+          ['compact', 'Compact'],
+          ['off', 'Off'],
+        ].map(([v, text]) => (
+          <button aria-pressed={(d.reveal ?? 'full') === v} key={v} onClick={() => update({ reveal: v })}>
+            {text}
+          </button>
+        ))}
+      </div>
+      <p className="mb-5">
+        Full plays a short broadcast-style intro for each new match. Compact shows a banner that never blocks the
+        screen.
+      </p>
       <div className="row">
         <Volume2 />
         <b className="mr-auto">Sound & vibration</b>
@@ -661,6 +695,7 @@ export default function Sheets() {
     add: ['Add player', NameForm],
     rename: ['Rename player', () => <NameForm from={q.name} />],
     courts: ['Courts & session', Courts],
+    court: ['Court ' + (S?.courts[q.slot - 1]?.label ?? ''), () => <Court slot={q.slot} detail />],
     stats: ['Game stats', Stats],
     details: [q.name, Detail],
     result: ['Winner', Result],

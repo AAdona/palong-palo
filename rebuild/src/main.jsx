@@ -1,13 +1,15 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MotionConfig, motion } from 'framer-motion';
+import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor, Undo2 } from 'lucide-react';
 import * as E from '../js/engine';
-import { load, key, nextMatch } from './model';
+import { load, key, nextMatch, freshMatches } from './model';
 import { Context, IconButton } from './ui';
 import { unlock, play, notifyTurn } from './sound';
 import Setup from './Setup';
 import { Artwork } from './Artwork';
+import Reveal from './Reveal';
+import Launch from './Launch';
 import './style.css';
 
 const Live = lazy(() => import('./Live'));
@@ -26,6 +28,22 @@ function App() {
     [toast, setToast] = useState(null),
     [error, setError] = useState('');
   const [saveError, setSaveError] = useState(false);
+  const [reveal, setReveal] = useState(null);
+  const [launch, setLaunch] = useState(() => {
+    try {
+      return !sessionStorage.getItem('pp.launched') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      return false;
+    }
+  });
+  function launched() {
+    setLaunch(false);
+    try {
+      sessionStorage.setItem('pp.launched', '1');
+    } catch {
+      /* The intro may show again next time. */
+    }
+  }
   const timer = useRef(),
     alertTimer = useRef(),
     lastFocus = useRef();
@@ -91,7 +109,20 @@ function App() {
     }
     setData(a);
     setError('');
+    const dialogStays = keep && document.querySelector('dialog[open]');
     if (!keep && document.querySelector('dialog[open]')) close();
+    // Reveal what the engine just made. The state above is already final; this is display only.
+    const before = d.view === 'setup' || !d.S ? { matches: [] } : d.S;
+    const fresh = a.view !== 'setup' && a.S && !a.S.finished ? freshMatches(before, a.S) : [];
+    const pref = a.reveal ?? 'full';
+    if (fresh.length && pref !== 'off') {
+      const calm = pref === 'compact' || dialogStays || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setReveal({
+        id: fresh.map((m) => m.id).join(),
+        mode: calm ? 'compact' : 'full',
+        matches: fresh.map((m) => ({ id: m.id, a: m.a, b: m.b, label: E.courtLabel(a.S, m.c) })),
+      });
+    }
     let notice = text;
     const next = nextMatch(a.S, a.me);
     const assigned = next && next.id !== turn?.id && d.me === a.me;
@@ -106,6 +137,7 @@ function App() {
         undo
           ? () => {
               clearTimeout(alertTimer.current);
+              setReveal(null);
               setData(d);
               play('undo', d);
               message('Change undone');
@@ -199,6 +231,10 @@ function App() {
           <Sheets key={sheet.type} />
         </Suspense>
       )}
+      <AnimatePresence>
+        {reveal && <Reveal key={reveal.id} reveal={reveal} dismiss={() => setReveal(null)} />}
+      </AnimatePresence>
+      <AnimatePresence>{launch && <Launch done={launched} />}</AnimatePresence>
       <div className="toast-host" role="status">
         {toast && !sheet && (
           <div className="toast">
