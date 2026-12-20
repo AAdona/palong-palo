@@ -1,0 +1,589 @@
+diff --git a/index.html b/index.html
+index 32a3cd6..c40af38 100644
+--- a/index.html
++++ b/index.html
+@@ -78,6 +78,7 @@
+   <script src="/js/sound.js"></script>
+   <script src="/js/engine.js"></script>
+   <script src="/js/history.js"></script>
++  <script src="/js/fees.js"></script>
+   <script src="/js/app.js"></script>
+   <script src="/js/pwa.js" defer></script>
+ </body>
+diff --git a/js/app.js b/js/app.js
+index d9cf6d1..c842bd8 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -1,23 +1,15 @@
+ /* ---------- app ---------- */
+ const KEY = 'monday-doubles.v1';
+ const HKEY = 'palong-palo.history.v1';
+-const DEFAULT_ROSTER = [
+-  'Gelay',
+-  'Adi',
+-  'Bajeng',
+-  'Gelo',
+-  'Deyb',
+-  'Sarah',
+-  'Peton',
+-  'Eula',
+-  'Yuyi',
+-  'JJ',
+-];
++/* A player stays on the setup list while they have played, or been added, in the last RECENT_DAYS. */
++const RECENT_DAYS = 60;
+ const App = {
+   view: 'setup',
+-  roster: DEFAULT_ROSTER.slice(),
+-  picked: new Set(DEFAULT_ROSTER),
++  roster: [],
++  added: {},
++  picked: new Set(),
+   cfg: { courts: 2, labels: ['1', '2', '3', '4', '5'] },
++  fee: Fees.clean(null),
+   S: null,
+   history: [],
+   sheet: null,
+@@ -176,8 +168,10 @@ function save() {
+       KEY,
+       JSON.stringify({
+         roster: App.roster,
++        added: App.added,
+         picked: [...App.picked],
+         cfg: App.cfg,
++        fee: App.fee,
+         S: App.S,
+         view: App.view,
+         mig: 1,
+@@ -202,16 +196,21 @@ function loadHistory() {
+     /* ignore broken history */
+   }
+ }
++let pickedSaved = false;
+ function load() {
+   loadHistory();
+   try {
+     const raw = localStorage.getItem(KEY);
+-    if (!raw) return;
++    if (!raw) throw new Error('nothing saved');
+     const d = JSON.parse(raw);
+     if (Array.isArray(d.roster) && d.roster.length) App.roster = d.roster.map(String);
+     /* One time: Angel is no longer on the default list. Saves from before that still have her. */
+     if (d.mig !== 1) App.roster = App.roster.filter((n) => n !== 'Angel');
++    pickedSaved = Array.isArray(d.picked);
+     if (Array.isArray(d.picked)) App.picked = new Set(d.picked.filter((n) => App.roster.includes(n)));
++    if (d.added && typeof d.added === 'object')
++      Object.keys(d.added).forEach((n) => { if (Number.isFinite(d.added[n])) App.added[n] = d.added[n]; });
++    if (d.fee) App.fee = Fees.clean(d.fee);
+     if (d.cfg && typeof d.cfg === 'object') {
+       if (Number.isInteger(d.cfg.courts) && d.cfg.courts >= 1 && d.cfg.courts <= MAX_COURTS)
+         App.cfg.courts = d.cfg.courts;
+@@ -229,6 +228,23 @@ function load() {
+   } catch (e) {
+     /* ignore broken saves */
+   }
++  smartDefaults();
++}
++
++/* Recent and away players, from saved results, hand-added names and the session in progress. */
++function rosterView() {
++  return Archive.smartRoster(App.roster, App.added, Archive.allSessions(App.history, App.S), Date.now(), RECENT_DAYS, App.S ? App.S.active : []);
++}
++/* Players from saved results join the list, away players drop off the picks, and with nothing
++   saved the last session's players are picked. */
++function smartDefaults() {
++  const { last } = Archive.recency(Archive.allSessions(App.history, App.S));
++  Object.keys(last).forEach((n) => {
++    if (!App.roster.some((r) => r.toLowerCase() === n.toLowerCase())) App.roster.push(n);
++  });
++  const v = rosterView();
++  App.picked = new Set([...App.picked].filter((n) => v.recent.includes(n)));
++  if (!pickedSaved || !App.picked.size) App.picked = new Set(v.latest);
+ }
+ 
+ /* ---------- views ---------- */
+@@ -253,6 +269,8 @@ function courtInputs(prefix, labels, count) {
+ }
+ 
+ function setupHTML() {
++  const view = rosterView(),
++    shown = view.recent;
+   const n = App.picked.size,
+     courts = App.cfg.courts;
+   const use = Math.min(courts, Math.floor(n / 4));
+@@ -275,7 +293,7 @@ function setupHTML() {
+       '</p>';
+   }
+   const chips =
+-    App.roster
++    shown
+       .map(
+         (name) =>
+           '<button class="pchip" data-act="pick" data-name="' +
+@@ -292,7 +310,7 @@ function setupHTML() {
+     '<button class="pchip add" data-act="open-roster" aria-label="Add, rename or remove players">' +
+     I.plus.replace('<svg', '<svg style="width:16px;height:16px;flex:none"') +
+     '<span>Add</span></button>';
+-  const all = App.picked.size === App.roster.length;
++  const all = shown.length > 0 && App.picked.size === shown.length;
+   return (
+     '<div class="shell">' +
+     '<header class="top"><div class="brand">' +
+@@ -319,8 +337,10 @@ function setupHTML() {
+     '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><h1 class="setup-title">Who is playing today?</h1><p class="setup-sub">' +
+     n +
+     ' of ' +
+-    App.roster.length +
+-    ' picked</p></div>' +
++    shown.length +
++    ' picked' +
++    (view.away.length ? ' · ' + view.away.length + ' not seen lately' : '') +
++    '</p></div>' +
+     '<button class="btn sm quiet" data-act="pick-all">' +
+     (all ? 'Clear all' : 'Pick all') +
+     '</button></div>' +
+@@ -350,6 +370,7 @@ function setupHTML() {
+     (Archive.computeStats(Archive.allSessions(App.history, App.S)).matches
+       ? '<button class="btn quiet histlink" data-act="open-history">' + I.stats + 'Saved results and backup</button>'
+       : '<button class="btn quiet histlink" data-act="import">Import backup</button>') +
++    '<button class="btn quiet histlink" data-act="open-fees">Fees and sobra</button>' +
+     '</main>' +
+     '<footer class="foot"><button class="btn primary" data-act="generate"' +
+     (!ok || App.busy ? ' disabled' : '') +
+@@ -749,6 +770,7 @@ function wrapHTML() {
+     podium + pending + tiles +
+     (cards.length ? '<section class="awards" aria-label="Awards"><h3>Awards</h3>' + cards.join('') + '</section>' : '') +
+     (w.rows.length ? '<section class="allrank"><h3>Everyone</h3><div class="rank" role="table" aria-label="Final standings">' + all + '</div></section>' : '') +
++    '<button class="btn quiet" data-act="open-fees">Fees and sobra</button>' +
+     '<button class="btn quiet" data-act="copy-recap">Copy recap to share</button>' +
+     '</main>' +
+     '<footer class="foot"><div class="footnav two">' +
+@@ -1124,6 +1146,7 @@ function menuSheet() {
+     '</button></div></div>' +
+     '<div class="menu"><button class="btn" data-act="open-courts">Court numbers</button>' +
+     (S.courts.length < MAX_COURTS && !S.finished ? '<button class="btn" data-act="add-court">Add a court</button>' : '') +
++    '<button class="btn" data-act="open-fees">Fees and sobra</button>' +
+     '<button class="btn" data-act="open-history">Saved results and backup</button>' +
+     '<button class="btn" data-act="setup">Back to setup</button>' +
+     (S.finished
+@@ -1158,7 +1181,8 @@ function courtsSheet() {
+ }
+ 
+ function rosterSheet(sh) {
+-  const rows = App.roster
++  const view = rosterView();
++  const rows = view.recent
+     .map((n) =>
+       n === sh.editing
+         ? '<form id="f-rename" class="rrow edit" data-from="' +
+@@ -1192,6 +1216,18 @@ function rosterSheet(sh) {
+       '<div>' +
+       rows +
+       '</div>' +
++      (view.away.length
++        ? '<div class="group"><h3>Not seen lately</h3><p class="note">No games or sign-ups in the last ' + RECENT_DAYS + ' days, so they are left off the setup list.</p>' +
++          view.away
++            .map(
++              (n) =>
++                '<div class="rrow"><span>' + esc(n) + '</span><div class="mh-a"><button class="btn sm" data-act="roster-back" data-name="' + esc(n) +
++                '">Bring back</button><button class="btn sm quiet danger" data-act="roster-del" data-name="' + esc(n) +
++                '" aria-label="Remove ' + esc(n) + '">Remove</button></div></div>',
++            )
++            .join('') +
++          '</div>'
++        : '') +
+       '<p class="note">Renaming also updates the current schedule and your saved results.</p>',
+   );
+ }
+@@ -1304,6 +1340,61 @@ function historySheet() {
+   return sheetShell('Saved results', 'All sessions on this phone', body, 'tall');
+ }
+ 
++/* ---------- fees and sobra ---------- */
++const peso = (n) => (n < 0 ? '-' : '') + '₱' + Math.abs(Number(n)).toLocaleString('en-PH', { maximumFractionDigits: 2 });
++/* Who pays and how many courts there are: the session when there is one, else the setup screen. */
++function feeContext() {
++  const inSession = App.S && App.view !== 'setup';
++  return inSession
++    ? { players: App.S.active.length, courts: App.S.courts.length }
++    : { players: App.picked.size, courts: App.cfg.courts };
++}
++function feeOutHTML() {
++  const cx = feeContext(),
++    r = Fees.compute(App.fee, cx.players, cx.courts);
++  if (!r.players) return '<p class="note">Pick the players first so the fees can be split.</p>';
++  const row = (l, v, cls) => '<div class="rrow' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span><b>' + v + '</b></div>';
++  return (
++    '<div class="group"><h3>Costs</h3>' +
++    row('Court fee, ' + r.players + ' players', peso(r.courtTotal)) +
++    row('Shuttlecocks, ' + App.fee.used + ' used', peso(r.shuttleTotal)) +
++    (r.ext ? row('Extension, ' + r.ext + (r.ext === 1 ? ' court' : ' courts'), peso(r.extTotal)) : '') +
++    row('<b>Total costs</b>', '<b>' + peso(r.costs) + '</b>') +
++    '</div>' +
++    '<div class="tiles">' +
++    '<div class="tile"><span>Charge to break even</span><b>' + peso(r.breakEven) + ' each</b></div>' +
++    '<div class="tile"><span>Collected at ' + peso(App.fee.charge) + '</span><b>' + peso(r.collected) + '</b></div>' +
++    '<div class="tile ' + (r.sobra >= 0 ? 'hi' : 'lo') + '"><span>Sobra (yours)</span><b>' + peso(r.sobra) + '</b></div>' +
++    '<div class="tile"><span>Shuttlecocks it can pay</span><b>' + r.maxShuttles + '</b></div>' +
++    '</div>'
++  );
++}
++function feesSheet() {
++  const f = App.fee,
++    cx = feeContext();
++  const field = (id, label, v) =>
++    '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(v) + '"></div>';
++  const body =
++    '<div class="controls">' +
++    field('fee-court', 'Court fee per player', f.court) +
++    field('fee-price', 'Shuttlecock price (each)', f.price) +
++    field('fee-used', 'Shuttlecocks used', f.used) +
++    field('fee-charge', 'You charge per player', f.charge) +
++    '</div>' +
++    '<div class="field wide"><span class="lbl" id="l-ext">Extend courts</span>' +
++    '<div class="seg" style="grid-template-columns:repeat(' + (cx.courts + 1) + ',1fr)" role="radiogroup" aria-labelledby="l-ext">' +
++    Array.from({ length: cx.courts + 1 }, (_, i) =>
++      '<button role="radio" aria-checked="' + (Math.min(f.ext, cx.courts) === i) + '" data-act="fee-ext" data-v="' + i + '">' + (i ? i : 'None') + '</button>',
++    ).join('') +
++    '</div></div>' +
++    (Math.min(f.ext, cx.courts)
++      ? '<div class="controls">' + field('fee-rate', 'Extension fee per court', f.extRate) + '</div>'
++      : '') +
++    '<div id="fee-out">' + feeOutHTML() + '</div>' +
++    '<p class="note">The court fee is per player. Shuttlecocks and extensions are split between everyone playing (' + cx.players + ').</p>';
++  return sheetShell('Fees and sobra', cx.players + ' players, ' + cx.courts + (cx.courts === 1 ? ' court' : ' courts'), body, 'tall');
++}
++
+ function shuffleSheet() {
+   const opt = (mode, title, text) =>
+     '<button class="cand" data-act="shuffle-do" data-mode="' +
+@@ -1341,6 +1432,7 @@ function sheetHTML() {
+   if (sh.type === 'roster') return rosterSheet(sh);
+   if (sh.type === 'history') return historySheet();
+   if (sh.type === 'shuffle') return shuffleSheet();
++  if (sh.type === 'fees') return feesSheet();
+   if (sh.type === 'courts') return courtsSheet();
+   if (sh.type === 'stats') return statsSheet();
+   return '';
+@@ -1635,6 +1727,10 @@ function renameProblem(from, to) {
+ function renamePlayer(from, to) {
+   const sw = (n) => (n === from ? to : n);
+   App.roster = App.roster.map(sw);
++  if (App.added[from]) {
++    App.added[to] = App.added[from];
++    delete App.added[from];
++  }
+   App.picked = new Set([...App.picked].map(sw));
+   if (App.S) renameInSession(App.S, from, to);
+   Archive.renameInRecords(App.history, from, to);
+@@ -1699,9 +1795,9 @@ importInput.addEventListener('change', async () => {
+   res.roster.forEach((n) => {
+     if (!App.roster.some((r) => r.toLowerCase() === n.toLowerCase())) {
+       App.roster.push(n);
+-      App.picked.add(n);
+     }
+   });
++  smartDefaults();
+   save();
+   saveHistory();
+   render();
+@@ -1727,8 +1823,9 @@ function onAction(act, el) {
+       break;
+     }
+     case 'pick-all': {
+-      if (App.picked.size === App.roster.length) App.picked = new Set();
+-      else App.picked = new Set(App.roster);
++      const shown = rosterView().recent;
++      if (shown.length && App.picked.size === shown.length) App.picked = new Set();
++      else App.picked = new Set(shown);
+       save();
+       render();
+       break;
+@@ -1741,6 +1838,13 @@ function onAction(act, el) {
+     case 'open-roster':
+       openSheet({ type: 'roster' }, el);
+       break;
++    case 'roster-back': {
++      App.added[d.name] = Date.now();
++      App.picked.add(d.name);
++      save();
++      render();
++      break;
++    }
+     case 'roster-del': {
+       const name = d.name;
+       askConfirm({
+@@ -1750,6 +1854,7 @@ function onAction(act, el) {
+         act: 'roster-del',
+         run: () => {
+           App.roster = App.roster.filter((n) => n !== name);
++          delete App.added[name];
+           App.picked.delete(name);
+           Sound.warn();
+           save();
+@@ -1787,7 +1892,7 @@ function onAction(act, el) {
+       App.busy = true;
+       render();
+       setTimeout(() => {
+-        const names = App.roster.filter((n) => App.picked.has(n));
++        const names = rosterView().recent.filter((n) => App.picked.has(n));
+         archiveCurrent();
+         App.S = newSession(App.cfg, names);
+         App.view = 'schedule';
+@@ -1816,6 +1921,14 @@ function onAction(act, el) {
+     case 'menu':
+       openSheet({ type: 'menu' }, el);
+       break;
++    case 'open-fees':
++      openSheet({ type: 'fees' }, el);
++      break;
++    case 'fee-ext':
++      App.fee.ext = Math.max(0, parseInt(d.v, 10) || 0);
++      save();
++      render();
++      break;
+     case 'full':
+       openSheet({ type: 'full' }, el);
+       break;
+@@ -1840,6 +1953,7 @@ function onAction(act, el) {
+       if (!names.length) break;
+       const fresh = names.filter((n) => !App.roster.includes(n));
+       App.roster.push(...fresh);
++      names.forEach((n) => (App.added[n] = Date.now()));
+       if (only && only.checked) App.picked = new Set(names);
+       else names.forEach((n) => App.picked.add(n));
+       save();
+@@ -2099,6 +2213,17 @@ $app.addEventListener('click', (e) => {
+ /* Court numbers: digits only while typing, and each court needs its own number. */
+ $app.addEventListener('input', (e) => {
+   if (e.target.id === 'pastebox') pastePreview();
++  if (/^fee-(court|price|used|charge|rate)$/.test(e.target.id || '')) {
++    const k = { court: 'court', price: 'price', used: 'used', charge: 'charge', rate: 'extRate' }[e.target.id.slice(4)];
++    const raw = e.target.value.trim(),
++      n = raw === '' ? 0 : Fees.num(raw, null, 100000);
++    if (n !== null) {
++      App.fee = Fees.clean(Object.assign({}, App.fee, { [k]: n }));
++      save();
++      const out = document.getElementById('fee-out');
++      if (out) out.innerHTML = feeOutHTML();
++    }
++  }
+   if (/^(cn|sc)\d$/.test(e.target.id || '')) e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2);
+ });
+ $app.addEventListener('change', (e) => {
+@@ -2122,11 +2247,11 @@ $app.addEventListener('submit', (e) => {
+     const inp = document.getElementById('rname'),
+       name = capName(inp.value);
+     if (!name) return;
+-    if (!App.roster.some((n) => n.toLowerCase() === name.toLowerCase())) {
+-      App.roster.push(name);
+-      App.picked.add(name);
+-      save();
+-    }
++    const have = App.roster.find((n) => n.toLowerCase() === name.toLowerCase());
++    if (!have) App.roster.push(name);
++    App.added[have || name] = Date.now();
++    App.picked.add(have || name);
++    save();
+     render();
+     const again = document.getElementById('rname');
+     if (again) again.focus();
+@@ -2175,6 +2300,7 @@ $app.addEventListener('submit', (e) => {
+       return;
+     }
+     if (!App.roster.some((n) => n.toLowerCase() === nm.toLowerCase())) App.roster.push(nm);
++    App.added[nm] = Date.now();
+     mutate(() => playerIn(S, nm), nm + ' joins from the next round.', false);
+   }
+ });
+diff --git a/js/fees.js b/js/fees.js
+new file mode 100644
+index 0000000..e8035aa
+--- /dev/null
++++ b/js/fees.js
+@@ -0,0 +1,53 @@
++/* ---------- fees and sobra ----------
++   No DOM code here. The court fee is charged per player. Shuttlecocks and court extensions
++   are shared by everyone. Whatever is collected beyond the costs is the sobra (the organizer's). */
++const Fees = (() => {
++  const DEFAULTS = { court: 190, price: 116, used: 0, ext: 0, extRate: 400, charge: 300 };
++  const LIMITS = { court: 100000, price: 100000, used: 500, ext: 5, extRate: 100000, charge: 100000 };
++
++  /* A usable amount: a whole or decimal number from 0 up. Anything else becomes the fallback. */
++  function num(v, fallback, max) {
++    const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.'));
++    if (!Number.isFinite(n) || n < 0) return fallback;
++    return Math.min(Math.round(n * 100) / 100, max);
++  }
++  function clean(raw) {
++    const r = raw && typeof raw === 'object' ? raw : {};
++    const out = {};
++    Object.keys(DEFAULTS).forEach((k) => {
++      out[k] = num(r[k], DEFAULTS[k], LIMITS[k]);
++      if (k === 'used' || k === 'ext') out[k] = Math.floor(out[k]);
++    });
++    return out;
++  }
++
++  /* players: how many pay. courts: how many courts there are (extension is capped by this). */
++  function compute(fee, players, courts) {
++    const f = clean(fee);
++    const p = Math.max(0, Math.floor(players) || 0);
++    const ext = Math.min(f.ext, Math.max(0, Math.floor(courts) || 0));
++    const courtTotal = f.court * p,
++      shuttleTotal = f.price * f.used,
++      extTotal = f.extRate * ext;
++    const costs = courtTotal + shuttleTotal + extTotal;
++    const collected = f.charge * p;
++    const round2 = (n) => Math.round(n * 100) / 100;
++    return {
++      players: p,
++      ext,
++      courtTotal: round2(courtTotal),
++      shuttleTotal: round2(shuttleTotal),
++      extTotal: round2(extTotal),
++      costs: round2(costs),
++      /* The fee per head that just covers the costs, rounded up to a whole peso. */
++      breakEven: p ? Math.ceil(round2(costs / p) - 1e-9) : 0,
++      collected: round2(collected),
++      sobra: round2(collected - costs),
++      /* Shuttlecocks the charge can pay for after the court and extension, with no sobra left. */
++      maxShuttles: f.price > 0 && p ? Math.max(0, Math.floor(round2(collected - courtTotal - extTotal) / f.price + 1e-9)) : 0,
++    };
++  }
++
++  return { DEFAULTS, clean, compute, num };
++})();
++if (typeof module !== 'undefined') module.exports = Fees;
+diff --git a/js/history.js b/js/history.js
+index 811f596..6981bd3 100644
+--- a/js/history.js
++++ b/js/history.js
+@@ -88,6 +88,37 @@ const Archive = (() => {
+     return { list, added, updated, skipped };
+   }
+ 
++  /* Who played when. last: name -> time of the newest session they were in.
++     latest: the players of the newest session. */
++  function recency(records) {
++    const last = {};
++    let newest = null;
++    (records || []).forEach((r) => {
++      const t = r.created || 0;
++      r.matches.forEach((m) => m.a.concat(m.b).forEach((n) => { if (t > (last[n] || 0)) last[n] = t; }));
++      if (t && (!newest || t >= newest.created)) newest = r;
++    });
++    const latest = newest ? [...new Set(newest.matches.flatMap((m) => m.a.concat(m.b)))] : [];
++    return { last, latest };
++  }
++
++  /* Splits the players list into recent players and ones not seen for a while.
++     A player is recent if they played, or were added by hand, within `days`.
++     keep: names that are in the session right now, always recent. */
++  function smartRoster(roster, added, records, now, days, keep) {
++    const { last, latest } = recency(records);
++    const span = days * 86400000,
++      stay = new Set(keep || []),
++      add = added || {};
++    const recent = [],
++      away = [];
++    roster.forEach((n) => {
++      const t = Math.max(last[n] || 0, add[n] || 0);
++      (stay.has(n) || (t && now - t <= span) ? recent : away).push(n);
++    });
++    return { recent, away, latest: latest.filter((n) => recent.includes(n)) };
++  }
++
+   /* Everything that counts for all-time stats: saved sessions plus the one in progress. */
+   function allSessions(history, S) {
+     const cur = compactSession(S);
+@@ -210,6 +241,8 @@ const Archive = (() => {
+     renameConflict,
+     renameInRecords,
+     computeStats,
++    recency,
++    smartRoster,
+   };
+ })();
+ if (typeof module !== 'undefined') module.exports = Archive;
+diff --git a/sw.js b/sw.js
+index 220cabc..2899b18 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,5 +1,5 @@
+ /* Service worker: network first, cache fallback. Bump VERSION to force a fresh cache. */
+-const VERSION = 'v9';
++const VERSION = 'v10';
+ const CACHE = 'palong-palo-' + VERSION;
+ const SHELL = [
+   '/',
+@@ -8,6 +8,7 @@ const SHELL = [
+   '/js/sound.js',
+   '/js/engine.js',
+   '/js/history.js',
++  '/js/fees.js',
+   '/js/app.js',
+   '/js/pwa.js',
+   '/manifest.webmanifest',
+diff --git a/tests/fees.test.js b/tests/fees.test.js
+new file mode 100644
+index 0000000..d980ed6
+--- /dev/null
++++ b/tests/fees.test.js
+@@ -0,0 +1,36 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const Fees = require('../js/fees.js');
++
++test('court fee per player, shuttlecocks shared: 16 players, 12 shuttlecocks, 300 each', () => {
++  const r = Fees.compute({ court: 190, price: 116, used: 12, ext: 0, charge: 300 }, 16, 2);
++  assert.equal(r.courtTotal, 3040);
++  assert.equal(r.shuttleTotal, 1392);
++  assert.equal(r.costs, 4432);
++  assert.equal(r.collected, 4800);
++  assert.equal(r.sobra, 368);
++  assert.equal(r.breakEven, 277);
++});
++
++test('extension is 400 per extended court, capped by the number of courts', () => {
++  const one = Fees.compute({ court: 190, price: 116, used: 12, ext: 1, extRate: 400, charge: 300 }, 16, 2);
++  assert.equal(one.extTotal, 400);
++  assert.equal(one.sobra, 368 - 400);
++  const capped = Fees.compute({ ext: 2, extRate: 400 }, 16, 1);
++  assert.equal(capped.ext, 1);
++  assert.equal(capped.extTotal, 400);
++});
++
++test('how many shuttlecocks the charge can pay for', () => {
++  const r = Fees.compute({ court: 190, price: 116, used: 0, ext: 0, charge: 300 }, 16, 2);
++  assert.equal(r.maxShuttles, Math.floor((4800 - 3040) / 116)); /* 15 */
++});
++
++test('bad input falls back to defaults and no players does not divide by zero', () => {
++  const c = Fees.clean({ court: 'abc', price: -5, used: 2.9, ext: 'x' });
++  assert.equal(c.court, 190);
++  assert.equal(c.price, 116);
++  assert.equal(c.used, 2);
++  assert.equal(c.ext, 0);
++  assert.equal(Fees.compute({}, 0, 2).breakEven, 0);
++});
+diff --git a/tests/history.test.js b/tests/history.test.js
+index 2a9df53..a11efd2 100644
+--- a/tests/history.test.js
++++ b/tests/history.test.js
+@@ -130,3 +130,15 @@ test('renaming changes saved results and blocks a clash inside one match', () =>
+   A.renameInRecords(list, 'Ana', 'Zed');
+   assert.deepEqual(list[0].matches[0].a, ['Zed', 'Ben']);
+ });
++
++test('smartRoster keeps recent players, hides ones away for a while, and finds the latest session', () => {
++  const DAY = 86400000,
++    now = 1000 * DAY;
++  const rec = (id, daysAgo, a, b) => ({ id, created: now - daysAgo * DAY, matches: [{ r: 1, c: 1, a, b, w: 'a' }] });
++  const records = [rec('old', 120, ['Ann', 'Bo'], ['Cy', 'Di']), rec('new', 3, ['Ann', 'Eve'], ['Fay', 'Gus'])];
++  const r = A.smartRoster(['Ann', 'Bo', 'Cy', 'Eve', 'Hal', 'Ivy'], { Hal: now - 5 * DAY, Ivy: now - 90 * DAY }, records, now, 60, []);
++  assert.deepEqual(r.recent, ['Ann', 'Eve', 'Hal']);
++  assert.deepEqual(r.away, ['Bo', 'Cy', 'Ivy']);
++  assert.deepEqual(r.latest.sort(), ['Ann', 'Eve']);
++  assert.deepEqual(A.smartRoster(['Bo'], {}, records, now, 60, ['Bo']).recent, ['Bo']);
++});

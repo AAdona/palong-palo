@@ -88,6 +88,37 @@ const Archive = (() => {
     return { list, added, updated, skipped };
   }
 
+  /* Who played when. last: name -> time of the newest session they were in.
+     latest: the players of the newest session. */
+  function recency(records) {
+    const last = {};
+    let newest = null;
+    (records || []).forEach((r) => {
+      const t = r.created || 0;
+      r.matches.forEach((m) => m.a.concat(m.b).forEach((n) => { if (t > (last[n] || 0)) last[n] = t; }));
+      if (t && (!newest || t >= newest.created)) newest = r;
+    });
+    const latest = newest ? [...new Set(newest.matches.flatMap((m) => m.a.concat(m.b)))] : [];
+    return { last, latest };
+  }
+
+  /* Splits the players list into recent players and ones not seen for a while.
+     A player is recent if they played, or were added by hand, within `days`.
+     keep: names that are in the session right now, always recent. */
+  function smartRoster(roster, added, records, now, days, keep) {
+    const { last, latest } = recency(records);
+    const span = days * 86400000,
+      stay = new Set(keep || []),
+      add = added || {};
+    const recent = [],
+      away = [];
+    roster.forEach((n) => {
+      const t = Math.max(last[n] || 0, add[n] || 0);
+      (stay.has(n) || (t && now - t <= span) ? recent : away).push(n);
+    });
+    return { recent, away, latest: latest.filter((n) => recent.includes(n)) };
+  }
+
   /* Everything that counts for all-time stats: saved sessions plus the one in progress. */
   function allSessions(history, S) {
     const cur = compactSession(S);
@@ -210,6 +241,8 @@ const Archive = (() => {
     renameConflict,
     renameInRecords,
     computeStats,
+    recency,
+    smartRoster,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Archive;

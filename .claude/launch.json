@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "shipped", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "3000"], "port": 3000 },
+    { "name": "rebuild", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "rebuild", "run", "dev", "--", "--port", "5173", "--strictPort"], "port": 5173 }
+  ]
+}
