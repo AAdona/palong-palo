@@ -130,3 +130,15 @@ test('renaming changes saved results and blocks a clash inside one match', () =>
   A.renameInRecords(list, 'Ana', 'Zed');
   assert.deepEqual(list[0].matches[0].a, ['Zed', 'Ben']);
 });
+
+test('smartRoster keeps recent players, hides ones away for a while, and finds the latest session', () => {
+  const DAY = 86400000,
+    now = 1000 * DAY;
+  const rec = (id, daysAgo, a, b) => ({ id, created: now - daysAgo * DAY, matches: [{ r: 1, c: 1, a, b, w: 'a' }] });
+  const records = [rec('old', 120, ['Ann', 'Bo'], ['Cy', 'Di']), rec('new', 3, ['Ann', 'Eve'], ['Fay', 'Gus'])];
+  const r = A.smartRoster(['Ann', 'Bo', 'Cy', 'Eve', 'Hal', 'Ivy'], { Hal: now - 5 * DAY, Ivy: now - 90 * DAY }, records, now, 60, []);
+  assert.deepEqual(r.recent, ['Ann', 'Eve', 'Hal']);
+  assert.deepEqual(r.away, ['Bo', 'Cy', 'Ivy']);
+  assert.deepEqual(r.latest.sort(), ['Ann', 'Eve']);
+  assert.deepEqual(A.smartRoster(['Bo'], {}, records, now, 60, ['Bo']).recent, ['Bo']);
+});

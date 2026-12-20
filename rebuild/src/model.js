@@ -1,0 +1,150 @@
+import * as E from '../js/engine.js';
+import Archive from '../js/history.js';
+
+export const key = 'palong-palo.electric.v1';
+export const defaults = ['Gelay', 'Adi', 'Bajeng', 'Gelo', 'Deyb', 'Sarah', 'Peton', 'Eula', 'Yuyi', 'JJ'];
+export const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+export const sides = ['a', 'b'];
+export function load(storage) {
+  const initial = {
+    roster: defaults,
+    picked: defaults,
+    cfg: { courts: 2, labels: ['1', '2', '3', '4', '5'], minutes: 0 },
+    history: [],
+    S: null,
+    view: 'setup',
+    sound: true,
+    volume: 65,
+    me: '',
+    notify: false,
+  };
+  const saved = storage.getItem(key);
+  const data = JSON.parse(saved || storage.getItem('monday-doubles.v1') || '{}');
+  const history = data.history ?? JSON.parse(storage.getItem('palong-palo.history.v1') || '[]');
+  const roster = Array.isArray(data.roster)
+    ? data.roster.filter((n) => typeof n === 'string' && n && (saved || data.mig === 1 || n !== 'Angel'))
+    : defaults;
+  const picked = Array.isArray(data.picked) ? roster.filter((n) => data.picked.includes(n)) : roster;
+  const S = E.fromLegacy(data.S);
+  return {
+    ...initial,
+    ...data,
+    history: Archive.cleanList(history),
+    roster,
+    picked,
+    S,
+    cfg: {
+      ...initial.cfg,
+      ...data.cfg,
+      labels: initial.cfg.labels.map((l, i) => data.cfg?.labels?.[i] || l),
+    },
+    view: S && data.view === 'schedule' ? 'schedule' : 'setup',
+    sound: data.sound ?? storage.getItem('monday-doubles.sound') !== 'off',
+  };
+}
+export function archiveCurrent(d) {
+  const rec = Archive.compactSession(d.S);
+  if (!rec && d.S?.matches.some((m) => m.done && m.winner))
+    throw Error('Unable to save this session in the backup format. The schedule has been kept.');
+  if (rec) d.history = Archive.upsert(d.history, rec);
+}
+export function newGame(d) {
+  archiveCurrent(d);
+  d.S = E.newSession(
+    d.cfg,
+    d.roster.filter((n) => d.picked.includes(n)),
+  );
+  d.S.minutes = d.cfg.minutes;
+  d.view = 'schedule';
+}
+export function courtLabels(labels) {
+  const clean = labels.map((x) => String(Number(x)));
+  if (labels.some((x) => !/^\d{1,2}$/.test(x) || +x < 1)) throw Error('Choose court numbers from 1 to 99.');
+  if (new Set(clean).size !== clean.length) throw Error('Give each court a different number.');
+  return clean;
+}
+export function score(m, side, delta) {
+  if (!m.started || m.done || !sides.includes(side)) throw Error('Start the game to score.');
+  m.points ??= { a: 0, b: 0 };
+  m.points[side] = Math.max(0, m.points[side] + delta);
+}
+export function timeLeft(m, minutes, now) {
+  return Math.max(0, Math.ceil((m.startedAt + minutes * 60000 - now) / 1000));
+}
+export function nextMatch(S, me) {
+  const match = S && me && E.locate(S, me)?.m;
+  return match && !match.started ? match : null;
+}
+export function rename(d, from, to) {
+  const names = d.roster.concat(d.S ? E.allNames(d.S) : []);
+  if (!to || names.some((n) => n !== from && same(n, to)) || Archive.renameConflict(d.history, from, to))
+    throw Error('Choose a unique name to keep results separate.');
+  const replace = (n) => (n === from ? to : n);
+  d.roster = d.roster.map(replace);
+  d.picked = d.picked.map(replace);
+  if (d.S) E.renameInSession(d.S, from, to);
+  Archive.renameInRecords(d.history, from, to);
+  d.me = replace(d.me);
+}
+export function participation(S) {
+  const totals = E.allNames(S).map((name) => ({ name, total: 0, done: 0, late: S.baseline[name] > 0 }));
+  for (const m of S.matches)
+    for (const n of [...m.a, ...m.b]) {
+      const row = totals.find((r) => r.name === n);
+      row.total++;
+      if (m.done) row.done++;
+    }
+  const rows = totals
+    .filter((r) => r.total || S.active.includes(r.name))
+    .sort((a, b) => b.total - a.total || b.done - a.done || a.name.localeCompare(b.name));
+  const base = rows.some((r) => !r.late) ? rows.filter((r) => !r.late) : rows;
+  return { rows, max: base[0]?.total, min: base.at(-1)?.total };
+}
+
+/* ---------- Electric Arena dashboard helpers (pure, no DOM) ---------- */
+const players = (m) => [...m.a, ...m.b];
+/* Where every active player is right now. Each one is counted once. */
+export function glance(S) {
+  const open = S.matches.filter((m) => !m.done);
+  const playing = open.filter((m) => m.started).flatMap(players).length;
+  const upNext = open.filter((m) => !m.started).flatMap(players).length;
+  return { playing, upNext, resting: E.freePlayers(S).length, away: (S.left || []).length };
+}
+export function elapsed(m, now) {
+  return m?.started && m.startedAt ? Math.max(0, Math.floor((now - m.startedAt) / 1000)) : 0;
+}
+export function clockText(sec) {
+  const h = Math.floor(sec / 3600),
+    m = Math.floor((sec % 3600) / 60),
+    s = String(sec % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
+}
+/* Court slots whose next match is assigned and waiting for Start game. */
+export function waitingOnYou(S) {
+  return S.courts
+    .map((c, i) => i + 1)
+    .filter((slot) => {
+      const m = E.pendingOn(S, slot);
+      return m && !m.started;
+    });
+}
+/* Matches to reveal: up next in the new state and absent from the old one. Reads both states
+   only; the reveal is decoration on top of a state that is already saved. */
+export function freshMatches(before, after) {
+  if (!before || !after) return [];
+  const seen = new Set(before.matches.map((m) => m.id));
+  return after.matches.filter((m) => !m.started && !m.done && !seen.has(m.id)).sort((x, y) => x.c - y.c);
+}
+/* What the reveal should show after an action, from the saved data before and after it.
+   Same session: only matches the engine just made. Different session: all of its matches. */
+export function toReveal(before, after) {
+  if (!after?.S || after.view === 'setup' || after.S.finished) return [];
+  const same = before?.S && before.S.id === after.S.id;
+  return freshMatches(same ? before.S : { matches: [] }, after.S);
+}
+/* The trophy appears where Start game was. A tap within 0.7 s of starting is the second half of
+   a double tap. Missing or future start times never block the button. */
+export function tapIsEcho(m, now) {
+  const age = now - m.startedAt;
+  return age >= 0 && age < 700;
+}

@@ -1,0 +1,71 @@
+# Palong Palo · Electric Court
+
+The rebuilt app lives entirely in this directory. It uses React, Tailwind CSS, Framer Motion, Vite, Lucide icons and the original doubles scheduler. All fonts, illustrations and sounds work locally.
+
+## Run
+
+Use Node.js 22.12+ and npm. From the original project root run
+
+```sh
+cd rebuild
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Run `npm test` for the scheduling, archive, migration, timer, scoring and dashboard tests.
+
+For an installable production preview run
+
+```sh
+npm run build
+npm run preview
+```
+
+Serve `dist/` at the root of its own origin. On Vercel set the project root to `rebuild`, the build command to `npm run build` and the output directory to `dist`. To replace the original canonical URL before building, run `npm run set-url https://your-domain.example` once. The service worker is enabled in the production build on HTTPS or loopback. Let installation finish on the first online visit, then reopen the app to test offline. The development server skips the service worker.
+
+## Courtside
+
+1. Select four or more players, or use **Paste list** for a chat list. The pencil edits the permanent roster. Court numbers must be unique from 1 to 99.
+2. Choose one to five courts. If you want a countdown, enable **Match timer** and adjust the minutes. The default is 15. Start the session.
+3. Tap an assigned name before the game to rest, swap or mark someone out. **Players** also supports late arrivals and returning players. Tap a player in that list for teammate history.
+4. Every court is one row on the live screen: its number, the four players on their sides, and one button. Tap **▶** (Start game) when play begins; the row turns lime and a clock runs from the saved start time. Tap the **trophy** to pick the winner, which advances play. Tap the court number for the full court, where **Score** adds optional point controls. Neither points nor time selects a winner. When the engine makes new matches, a short reveal shows them; tap to skip, or choose Compact or Off in Settings → Match reveal.
+5. Tap a name during play to correct who played. Tap a completed game under **Played** to correct players or change a result. Clearing a winner requires the original players and court to be available.
+6. Use **Finish session** for the podium, awards and copyable recap. Unstarted assignments are dropped. Remaining games can still be scored. **Back to games** resumes rotation.
+
+Use the header speaker for mute and the gear for volume, appearance and personal alerts. **My player on this device** enables a distinct turn chime. Browser notifications are opt-in and depend on device support and permission. The app must be running on the device managing the session. There are no accounts, remote updates or cross-device push messages. Mute also silences vibration. Mobile browsers may suppress audio or vibration. Visual labels, the turn banner and messages remain available.
+
+## Data
+
+The original storage keys are read once if available on the same origin. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. For another phone, browser or port, use **Saved results → Save backup** and **Import backup**. Protect these files because they contain player names.
+
+The version 1 JSON format preserves the roster, teams and winners. An imported session with the same ID replaces a saved copy only if it has more recorded games. The full current session, timer and optional points stay in browser storage. Point totals and countdowns are outside the original archive format. Back up before clearing browser data.
+
+## Change the design or rules
+
+The design system, motion rules and component list are in [docs/DESIGN.md](docs/DESIGN.md).
+
+
+- **Colors** live at the top of `src/style.css`. Edit the dark, light and system-light blocks together. The main accent uses `--lime` and `--accent`. The shuttle illustration is in `src/Artwork.jsx`.
+- **Rotation** lives in `js/engine.js`. Adjust `WEIGHTS`, `ranking`, `pickOne` and `pickMany` there. Each open court holds at most one assignment. Free players exclude all queued and playing participants. Ranking uses assigned games plus the late-entry adjustment, rest measured in match sequence numbers and small random variation. Balanced selection considers up to seven candidates for one court. Two courts optimize the top eight together. Larger batches fill sequentially. Fresh Partners considers all free players and stays on until Total Shuffle. Total Shuffle ignores past pairings for that shuffle only. Winners never receive scheduling priority.
+- **Timer and points** are in `src/model.js` and `src/Live.jsx`. The setup default is in `src/Setup.jsx`. Keep winner selection independent of these controls to preserve the original workflow.
+- **Stats and backup** use `js/history.js` and `src/Sheets.jsx`. All-time rankings require five games. The best all-time duo needs three games together.
+- **Performance and accessibility** use lazy-loaded live views and dialogs, native modal focus handling, motion preferences and transform-based animation. Production precaching is generated from the built assets by `scripts/offline.js`.
+
+## Sound sources and licenses
+
+Every cue is synthesized in `src/sound.js` with Web Audio oscillators. Each layer defines start and end frequency in Hz, duration and delay in seconds, waveform and relative gain. Edit the `cues` table to retune individual effects. No samples, recordings or third-party sound files are used. Audio unlocks on user interaction.
+
+| Cue | Source | License |
+| --- | --- | --- |
+| Tap | Original sine tick | MIT |
+| Join | Original rising two-tone | MIT |
+| Leave | Original falling two-tone | MIT |
+| Up next and timer expiry | Original two-note bell | MIT |
+| Your turn | Original layered four-frequency chime | MIT |
+| Start | Original detuned whistle | MIT |
+| Point | Original triangle and sawtooth transient | MIT |
+| End | Original ascending chord | MIT |
+| Invalid action | Original low two-pulse warning | MIT |
+| Undo | Original descending tone | MIT |
+
+Instrument Sans and Barlow Condensed use the SIL Open Font License. License files are in `public/`. Lucide icons use the ISC license. The copied app engine and original project assets retain the project's MIT license.

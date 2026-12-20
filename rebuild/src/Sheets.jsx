@@ -1,0 +1,759 @@
+import { useState, useRef } from 'react';
+import {
+  Download,
+  Upload,
+  Pencil,
+  Trash2,
+  Check,
+  Plus,
+  ChevronRight,
+  Volume2,
+  Bell,
+  Shuffle,
+  Users,
+  Sun,
+  Moon,
+  Monitor,
+} from 'lucide-react';
+
+import * as E from '../js/engine';
+import Archive from '../js/history';
+import { useApp, Dialog, IconButton, Avatar, Toggle } from './ui';
+import { archiveCurrent, courtLabels, rename, same, participation, sides } from './model';
+import { Numbers } from './Setup';
+import { Standings, Court } from './Live';
+import { play } from './sound';
+
+function NameForm({ from, late = false }) {
+  const { act } = useApp();
+  function submit(e) {
+    e.preventDefault();
+    const name = E.capName(e.target.elements.player.value);
+    act(
+      (a) => {
+        if (!name) throw Error('Enter a name.');
+        if (from) return rename(a, from, name);
+        const known =
+          a.roster.find((x) => same(name, x)) || (a.S && E.allNames(a.S).find((x) => same(x, name)));
+        const n = known || name;
+        if (!late && a.picked.includes(n)) throw Error(n + ' is already selected.');
+        if (!a.roster.includes(n)) a.roster = [...a.roster, n];
+        if (late) {
+          if (a.S.active.includes(n)) throw Error(n + ' is already playing.');
+          E.playerIn(a.S, n);
+        } else a.picked = [...a.picked, n];
+      },
+      from ? 'Player renamed' : name + ' added',
+      from ? 'tap' : 'join',
+      false,
+      late,
+    );
+  }
+  return (
+    <form onSubmit={submit} className="row my-4">
+      <input
+        name="player"
+        required
+        maxLength={20}
+        defaultValue={from}
+        autoComplete="off"
+        aria-label="Player name"
+        placeholder={late ? 'Late player name' : 'Player name'}
+      />
+      <button className="primary">{from ? 'Save' : 'Add'}</button>
+    </form>
+  );
+}
+function Roster() {
+  const { d, open, confirm, act } = useApp();
+  return (
+    <>
+      <NameForm />
+      {d.roster.map((name) => (
+        <div className="list" key={name}>
+          <Avatar name={name} />
+          <strong className="mr-auto">{name}</strong>
+          <IconButton label={'Rename ' + name} onClick={() => open('rename', { name })}>
+            <Pencil />
+          </IconButton>
+          <IconButton
+            label={'Remove ' + name}
+            onClick={() =>
+              confirm(
+                'Remove ' + name + '?',
+                'This only removes the name from your roster. Existing matches and results are kept.',
+                'Remove',
+                () =>
+                  act(
+                    (a) => {
+                      a.roster = a.roster.filter((n) => n !== name);
+                      a.picked = a.picked.filter((n) => n !== name);
+                    },
+                    name + ' removed',
+                    'leave',
+                  ),
+              )
+            }
+          >
+            <Trash2 />
+          </IconButton>
+        </div>
+      ))}
+    </>
+  );
+}
+function Paste() {
+  const { act } = useApp();
+  const [raw, setRaw] = useState(''),
+    [replace, setReplace] = useState(true);
+  const names = E.parseNames(raw);
+  return (
+    <>
+      <p>Paste a numbered chat list, one name per line, or comma-separated names.</p>
+      <textarea
+        className="my-4"
+        aria-label="List of names"
+        rows={5}
+        value={raw}
+        onChange={(e) => setRaw(e.target.value)}
+        placeholder={'1. Gelay\n2. Adi'}
+      />
+      <p>{names.join(' · ')}</p>
+      <label className="row my-4">
+        <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Select only
+        these players
+      </label>
+      <button
+        className="primary"
+        disabled={!names.length}
+        onClick={() =>
+          act(
+            (a) => {
+              const picked = names.map((n) => a.roster.find((x) => same(x, n)) || n);
+              a.roster = [...new Set([...a.roster, ...picked])];
+              a.picked = replace ? picked : [...new Set([...a.picked, ...picked])];
+            },
+            'List applied',
+            'join',
+          )
+        }
+      >
+        Select {names.length} players
+      </button>
+    </>
+  );
+}
+function Players() {
+  const { S, open, edit } = useApp(),
+    sm = E.summarize(S);
+  function toggle(n, on) {
+    edit(
+      (s) => {
+        if (!on) return E.playerIn(s, n);
+        const rep = E.freePlayers(s)
+          .filter((x) => x !== n)
+          .sort((a, b) => sm.per[a].played - sm.per[b].played)[0];
+        E.playerOut(s, n, rep);
+      },
+      n + (on ? ' is out for today' : ' is back in'),
+      on ? 'leave' : 'join',
+    );
+  }
+  return (
+    <>
+      <p>
+        {sm.n} active · {sm.avgFaced} opponents on average · {sm.oppPct}% faced · {sm.partnerPct}% partnered
+      </p>
+      <NameForm late />
+      {E.allNames(S).map((n) => {
+        const p = sm.per[n],
+          on = S.active.includes(n),
+          at = E.locate(S, n);
+        const [tone, where] = !on
+          ? ['away', 'Away']
+          : at
+            ? at.m.started
+              ? ['live', 'Playing · Court ' + E.courtLabel(S, at.m.c)]
+              : ['next', 'Up next · Court ' + E.courtLabel(S, at.m.c)]
+            : ['rest', 'Resting'];
+        return (
+          <div className="list" key={n}>
+            <button className="profile" onClick={() => open('details', { name: n })}>
+              <Avatar name={n} />
+              <div>
+                {n}
+                <small>
+                  <span className={'status ' + tone}>{where}</span> · {p.played} games · {p.w}W {p.l}L
+                </small>
+              </div>
+            </button>
+            <button
+              className="chip"
+              aria-pressed={on}
+              aria-label={n + ' is playing'}
+              onClick={() => toggle(n, on)}
+            >
+              {on ? 'In' : 'Out'}
+            </button>
+          </div>
+        );
+      })}
+      <p className="my-3">Players marked out finish their current game. Tap a name for teammate history.</p>
+      <button className="secondary w-full" onClick={() => open('roster')}>
+        Edit roster
+      </button>
+    </>
+  );
+}
+function Detail({ name }) {
+  const { S, open } = useApp();
+  const p = E.summarize(S).per[name];
+  const others = S.active.filter((n) => n !== name);
+  const met = others.filter((n) => p.partners.has(n));
+  return (
+    <>
+      <p>
+        {met.length} teammates · {others.filter((n) => p.faced.has(n)).length} opponents today
+      </p>
+      {met.map((n) => (
+        <div className="list" key={n}>
+          {n} ·{' '}
+          {
+            E.finished(S).filter((m) => sides.some((side) => m[side].includes(n) && m[side].includes(name)))
+              .length
+          }
+          ×
+        </div>
+      ))}
+      <h3 className="mt-5">Still to partner</h3>
+      <p>{others.filter((n) => !met.includes(n)).join(', ') || 'Everyone has teamed up.'}</p>
+      <button className="secondary mt-5" onClick={() => open('players')}>
+        Back to players
+      </button>
+    </>
+  );
+}
+function Swap({ name }) {
+  const { S, edit } = useApp(),
+    [out, setOut] = useState(false);
+  const loc = E.locate(S, name),
+    free = E.freePlayers(S);
+  const candidates = S.matches
+    .filter((m) => !m.started && !m.done)
+    .flatMap((m) => m.a.concat(m.b))
+    .filter((n) => n !== name);
+  const remove = (n) => edit((s) => E.playerOut(s, name, n), name + ' is out for today', 'leave');
+  const swap = (n) =>
+    edit(
+      (s) => {
+        if (!E.swapPlayers(s, loc ? name : n, loc ? n : name)) throw Error('Player is no longer available.');
+      },
+      name + ' and ' + n + ' swapped',
+    );
+  return (
+    <>
+      {loc && (
+        <>
+          <div className="options mb-4">
+            <button aria-pressed={!out} onClick={() => setOut(false)}>
+              Rest or swap
+            </button>
+            <button aria-pressed={out} onClick={() => setOut(true)}>
+              Out for today
+            </button>
+          </div>
+          <h3>Choose a resting replacement</h3>
+          {free.map((n) => (
+            <button key={n} className="list" onClick={() => (out ? remove(n) : swap(n))}>
+              <Avatar name={n} />
+              {n}
+            </button>
+          ))}
+          {!free.length && <p>No one is resting.</p>}
+          {out && !free.length && (
+            <button className="primary mt-4" onClick={() => remove(null)}>
+              Out for today
+            </button>
+          )}
+        </>
+      )}
+      {!out && (
+        <>
+          <h3 className="mt-4">{loc ? 'Swap with someone up next' : 'Who sits out instead?'}</h3>
+          {candidates.map((n) => (
+            <button className="list" key={n} onClick={() => swap(n)}>
+              <Avatar name={n} />
+              {n}
+              <small className="ml-auto">Court {E.courtLabel(S, E.locate(S, n).m.c)}</small>
+            </button>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+function Fix({ name, id }) {
+  const { S, edit } = useApp(),
+    m = E.findMatch(S, id);
+  const candidates = E.allNames(S).filter((n) => !m.a.concat(m.b).includes(n) && (m.done || !E.locate(S, n)));
+  return (
+    <>
+      <p>Who played instead of {name}? The game and its result will move to that player.</p>
+      {!candidates.length && <p>No other eligible players.</p>}
+      {candidates.map((n) => (
+        <button
+          className="list"
+          key={n}
+          onClick={() =>
+            edit((s) => {
+              if (!E.replacePlayed(s, id, name, n)) throw Error('Player is unavailable.');
+            }, 'Players corrected')
+          }
+        >
+          <Avatar name={n} />
+          {n}
+        </button>
+      ))}
+    </>
+  );
+}
+function Result({ id }) {
+  const { S, act, open, edit } = useApp(),
+    m = E.findMatch(S, id);
+  function win(side) {
+    act(
+      (a) => {
+        E.setResult(a.S, id, side);
+        if (!m.done) E.fill(a.S);
+      },
+      m[side].join(' + ') + ' won!',
+      'end',
+      false,
+      true,
+    );
+  }
+  return (
+    <>
+      <p>
+        Court {E.courtLabel(S, m.c)} · {m.done ? 'Change the recorded winner' : 'Select the winning team'}
+      </p>
+      {sides.map((side) => (
+        <button
+          key={side}
+          className="secondary w-full mt-3"
+          aria-pressed={side === m.winner}
+          onClick={() => win(side)}
+        >
+          {side === m.winner && <Check />}
+          {m[side].join(' + ')}
+          {m.points && ' · ' + m.points[side]}
+        </button>
+      ))}
+      {m.done && (
+        <>
+          <h3 className="mt-5">Someone else played?</h3>
+          {m.a.concat(m.b).map((name) => (
+            <button key={name} className="list" onClick={() => open('fix', { name, id })}>
+              {name}
+              <Pencil className="ml-auto" />
+            </button>
+          ))}
+          {E.canReopen(S, id) ? (
+            <button
+              className="secondary mt-3"
+              onClick={() =>
+                edit(
+                  (s) => {
+                    E.reopen(s, id);
+                    E.fill(s);
+                  },
+                  'Winner cleared',
+                  'undo',
+                )
+              }
+            >
+              Clear winner
+            </button>
+          ) : (
+            <p>This game can’t reopen because the court or players moved on.</p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+function Courts() {
+  const { S, act, edit, confirm } = useApp(),
+    [values, setValues] = useState(S.courts.map((c) => c.label));
+  return (
+    <>
+      {!S.finished && (
+        <>
+          <h3>Court numbers</h3>
+          <Numbers values={values} change={setValues} />
+          <button
+            className="primary my-4"
+            onClick={() =>
+              edit(
+                (s) =>
+                  courtLabels(values).forEach((x, i) => {
+                    s.courts[i].label = x;
+                  }),
+                'Court numbers saved',
+              )
+            }
+          >
+            Save numbers
+          </button>
+          {S.courts.length > 1 && (
+            <>
+              <h3 className="mt-2">Open courts</h3>
+              {S.courts.map((c, i) => (
+                <div className="row list" key={i}>
+                  <b className="mr-auto">Court {c.label}</b>
+                  <small>{c.open ? 'Open' : 'Closed'}</small>
+                  <Toggle
+                    label={'Court ' + c.label + ' open'}
+                    on={c.open}
+                    action={() =>
+                      edit((s) => E.setCourtOpen(s, i + 1, !c.open), 'Court ' + c.label + (c.open ? ' closed' : ' opened'))
+                    }
+                  />
+                </div>
+              ))}
+            </>
+          )}
+          {S.courts.length < E.MAX_COURTS && (
+            <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join')}>
+              <Plus /> Add court
+            </button>
+          )}
+        </>
+      )}
+      <button
+        className="list mt-4"
+        onClick={() =>
+          act((a) => {
+            a.view = 'setup';
+          })
+        }
+      >
+        Back to setup <ChevronRight className="ml-auto" />
+      </button>
+      <button
+        className="list"
+        onClick={() =>
+          confirm(
+            'New session?',
+            'This clears the current schedule and saves logged winners.',
+            'New session',
+            () =>
+              act((a) => {
+                archiveCurrent(a);
+                a.S = null;
+                a.view = 'setup';
+              }, 'Ready for a new session'),
+          )
+        }
+      >
+        Start a new session <ChevronRight className="ml-auto" />
+      </button>
+    </>
+  );
+}
+function Stats() {
+  const { S, open } = useApp(),
+    { rows, max, min } = participation(S);
+  return (
+    <>
+      <p>
+        Includes scheduled games. Players with a late arrival adjustment are excluded from most and fewest
+        when possible.
+      </p>
+      {rows.length > 0 && (
+        <p className="my-3">
+          {max === min
+            ? 'Even at ' + max + ' games'
+            : ['Most', 'Fewest'].map((label, i) => (
+                <span className="block" key={label}>
+                  {label} ({i ? min : max}) ·{' '}
+                  {rows
+                    .filter((r) => !r.late || rows.every((t) => t.late))
+                    .filter((r) => r.total === (i ? min : max))
+                    .map((r) => r.name)
+                    .join(', ')}
+                </span>
+              ))}
+        </p>
+      )}
+      {rows.map((r) => (
+        <div className="mt-3" key={r.name}>
+          <div className="row justify-between">
+            <b>
+              {r.name}
+              {r.late ? ' · late' : ''}
+            </b>
+            <small>
+              {r.done} finished · {r.total} total
+            </small>
+          </div>
+          <progress aria-label={r.name} value={r.total} max={rows[0].total || 1} />
+        </div>
+      ))}
+      <button className="secondary mt-4" onClick={() => open('history')}>
+        All-time results
+      </button>
+    </>
+  );
+}
+function History() {
+  const { d, S, act, fail, confirm, message, close } = useApp(),
+    file = useRef();
+  const data = Archive.computeStats(Archive.allSessions(d.history, S));
+  const rows = data.players.filter((p) => p.games >= 5);
+  rows.forEach((p, i) => {
+    const prev = rows[i - 1];
+    p.place = prev && prev.w === p.w && prev.l === p.l ? prev.place : i + 1;
+  });
+  function backup() {
+    const records = Archive.buildExport(d.history, S, d.roster);
+    const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.download = 'palong-palo-' + new Date().toISOString().slice(0, 10) + '.json';
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    close();
+    message('Backup prepared');
+  }
+  async function restore(e) {
+    const selected = e.target.files?.[0];
+    if (!selected) return;
+    e.target.value = '';
+    try {
+      if (selected.size > 5000000) return fail('This backup is too large.');
+      const imported = Archive.parseExport(await selected.text());
+      if (imported.error) return fail(imported.error);
+      const merged = Archive.mergeSessions(d.history, imported.sessions);
+      act(
+        (a) => {
+          a.history = merged.list;
+          for (const n of imported.roster)
+            if (!a.roster.some((x) => same(x, n))) {
+              a.roster = [...a.roster, n];
+              a.picked = [...a.picked, n];
+            }
+        },
+        merged.added +
+          ' added · ' +
+          merged.updated +
+          ' updated · ' +
+          (merged.skipped + imported.skipped) +
+          ' skipped',
+        'join',
+      );
+    } catch {
+      fail('Unable to read backup.');
+    }
+  }
+  return (
+    <>
+      <p>
+        {data.sessions} sessions · {data.matches} games · {data.players.length} players
+      </p>
+      {data.bestDuo && (
+        <h3 className="my-3">
+          Best duo · {data.bestDuo.names.join(' + ')} · {data.bestDuo.w}/{data.bestDuo.g} wins
+        </h3>
+      )}
+      <div className="row my-5">
+        <button className="secondary" onClick={backup}>
+          <Download /> Save backup
+        </button>
+        <button className="secondary" onClick={() => file.current.click()}>
+          <Upload /> Import backup
+        </button>
+      </div>
+      <input ref={file} hidden type="file" accept=".json,application/json" onChange={restore} />
+      <h3>All-time standings</h3>
+      <p className="mb-3">Ranked after 5 recorded games. {data.players.length - rows.length} unranked.</p>
+      {rows.length > 0 && <Standings rows={rows} />}
+      {!!d.history.length && (
+        <button
+          className="link danger mt-5"
+          onClick={() =>
+            confirm(
+              'Clear saved results?',
+              'All archived sessions will be deleted. Your current session will stay. Save a backup first.',
+              'Clear saved results',
+              () =>
+                act(
+                  (a) => {
+                    a.history = [];
+                  },
+                  'Saved results cleared',
+                  'leave',
+                ),
+            )
+          }
+        >
+          Clear saved results
+        </button>
+      )}
+    </>
+  );
+}
+function Settings() {
+  const { d, S, act, theme, setTheme, fail } = useApp();
+  const names = [...new Set([...(S ? E.allNames(S) : []), ...d.roster])];
+  const update = (patch) =>
+    act((a) => Object.assign(a, patch), '', patch.volume === undefined ? 'tap' : null, true);
+  async function notifications() {
+    if (d.notify) return update({ notify: false });
+    if (!('Notification' in window)) return fail('Notifications are unavailable in this browser.');
+    try {
+      if ((await Notification.requestPermission()) === 'granted') update({ notify: true });
+      else fail('Allow notifications in your browser settings to receive alerts.');
+    } catch {
+      fail('Notifications are unavailable on this device.');
+    }
+  }
+  return (
+    <>
+      <h3>Appearance</h3>
+      <div className="options mb-5">
+        {[
+          ['light', Sun],
+          ['dark', Moon],
+          ['system', Monitor],
+        ].map(([v, Icon]) => (
+          <button aria-pressed={theme === v} key={v} onClick={() => setTheme(v)}>
+            <Icon />
+            {v}
+          </button>
+        ))}
+      </div>
+      <h3>Match reveal</h3>
+      <div className="options mb-2">
+        {[
+          ['full', 'Full'],
+          ['compact', 'Compact'],
+          ['off', 'Off'],
+        ].map(([v, text]) => (
+          <button aria-pressed={(d.reveal ?? 'full') === v} key={v} onClick={() => update({ reveal: v })}>
+            {text}
+          </button>
+        ))}
+      </div>
+      <p className="mb-5">
+        Full plays a short broadcast-style intro for each new match. Compact shows a banner that never blocks the
+        screen.
+      </p>
+      <div className="row">
+        <Volume2 />
+        <b className="mr-auto">Sound & vibration</b>
+        <Toggle label="Sound and vibration" on={d.sound} action={() => update({ sound: !d.sound })} />
+      </div>
+      <label className="row my-5">
+        Volume{' '}
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={d.volume}
+          onChange={(e) => update({ volume: +e.target.value })}
+          onPointerUp={() => play('next', d)}
+        />
+        {d.volume}%
+      </label>
+      <label>
+        <h3>My player on this device</h3>
+        <select
+          value={d.me}
+          onChange={(e) => update({ me: e.target.value, notify: !!e.target.value && d.notify })}
+        >
+          <option value="">Everyone · shared screen</option>
+          {names.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <p className="my-3">
+        Choose your name for a personal chime when you’re up next. Alerts follow games managed on this device
+        while the app is open.
+      </p>
+      {d.me && (
+        <div className="row">
+          <Bell />
+          <b className="mr-auto">Browser notifications</b>
+          <Toggle label="Browser notifications" on={d.notify} action={notifications} />
+        </div>
+      )}
+    </>
+  );
+}
+export default function Sheets() {
+  const { sheet: q, edit, S, close } = useApp();
+  const entries = {
+    settings: ['Settings', Settings],
+    history: ['Saved results', History],
+    players: ['Players', Players],
+    roster: ['Edit roster', Roster],
+    paste: ['Paste a list', Paste],
+    add: ['Add player', NameForm],
+    rename: ['Rename player', () => <NameForm from={q.name} />],
+    courts: ['Courts & session', Courts],
+    court: ['Court ' + (S?.courts[q.slot - 1]?.label ?? ''), () => <Court slot={q.slot} detail />],
+    stats: ['Game stats', Stats],
+    details: [q.name, Detail],
+    result: ['Winner', Result],
+    fix: ['Correct players', Fix],
+    swap: [q.name, Swap],
+    standings: ['Standings', () => <Standings rows={E.wrapUp(S).rows} />],
+    confirm: [
+      q.title,
+      () => (
+        <>
+          <p>{q.body}</p>
+          <div className="row mt-5">
+            <button className="secondary" onClick={close}>
+              Cancel
+            </button>
+            <button className="primary" onClick={q.run}>
+              {q.label}
+            </button>
+          </div>
+        </>
+      ),
+    ],
+    shuffle: [
+      'Shuffle matches',
+      () => (
+        <>
+          <p>Only up next matches change. Started and completed games stay in place.</p>
+          <button
+            className="list mt-4"
+            onClick={() => edit((s) => E.reroll(s, 'random'), 'Matches shuffled')}
+          >
+            <Shuffle />
+            <div>
+              Total shuffle<small>Mix teams, then return to balanced rotation.</small>
+            </div>
+          </button>
+          <button className="list" onClick={() => edit((s) => E.reroll(s, 'partners'), 'Fresh partners on')}>
+            <Users />
+            <div>
+              Fresh partners<small>Prioritize new teammates until the next total shuffle.</small>
+            </div>
+          </button>
+        </>
+      ),
+    ],
+  };
+  const [title, Content] = entries[q.type];
+  return (
+    <Dialog title={title}>
+      <Content {...q} />
+    </Dialog>
+  );
+}
