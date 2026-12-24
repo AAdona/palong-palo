@@ -615,6 +615,102 @@ body:has(dialog[open]) {
   font-size: 15px;
   padding: 6px;
 }
+/* Options that are phrases: smaller than the court count, and capitalised as written. */
+.options.words button {
+  font-size: 14px;
+  line-height: 1.15;
+  padding: 6px 4px;
+  text-transform: none;
+}
+.settings .link {
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Player levels. Neutral: lime is kept for what is live or tappable. */
+.bars {
+  width: 14px;
+  height: 12px;
+  fill: currentColor;
+}
+.level {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+}
+.level.unset {
+  border-style: dashed;
+  color: var(--muted);
+}
+.level .bars {
+  width: 18px;
+  height: 15px;
+}
+.level select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  /* Below 16px, iPhones zoom the page when the picker opens. */
+  font-size: 16px;
+}
+.level:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.lvl,
+.record {
+  display: inline-block;
+  white-space: nowrap;
+}
+.lvl {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.pick {
+  position: relative;
+}
+.pick .bars {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 11px;
+  height: 9px;
+  color: var(--muted);
+}
+@media (min-width: 541px) {
+  .pick .bars {
+    position: static;
+    width: 14px;
+    height: 12px;
+    margin-left: auto;
+  }
+  .pick .bars + i {
+    margin-left: 0;
+  }
+}
+@media (max-width: 370px) {
+  .options.words {
+    gap: 5px;
+  }
+  .sheet .options.words button,
+  .settings .options.words button {
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+}
 .list {
   display: flex;
   width: 100%;

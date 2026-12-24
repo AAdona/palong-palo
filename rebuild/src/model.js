@@ -9,7 +9,8 @@ export function load(storage) {
   const initial = {
     roster: defaults,
     picked: defaults,
-    cfg: { courts: 2, labels: ['1', '2', '3', '4', '5'], minutes: 0 },
+    cfg: { courts: 2, labels: ['1', '2', '3', '4', '5'], minutes: 0, match: 'even' },
+    levels: {},
     history: [],
     S: null,
     view: 'setup',
@@ -30,6 +31,7 @@ export function load(storage) {
     ...initial,
     ...data,
     history: Archive.cleanList(history),
+    levels: Object.fromEntries(Object.entries(data.levels ?? {}).filter(([, level]) => E.isLevel(level))),
     roster,
     picked,
     S,
@@ -53,9 +55,25 @@ export function newGame(d) {
   d.S = E.newSession(
     d.cfg,
     d.roster.filter((n) => d.picked.includes(n)),
+    d.levels,
   );
   d.S.minutes = d.cfg.minutes;
   d.view = 'schedule';
+}
+/* Player levels, saved with the roster. The session in progress keeps a copy for the scheduler, which
+   uses it for the next match it makes. An empty level clears it. */
+function saveLevels(d, levels) {
+  d.levels = levels;
+  if (d.S) d.S.levels = { ...levels };
+}
+export function setLevel(d, name, level) {
+  if (level && !E.isLevel(level)) throw Error('Choose a level from the list.');
+  const { [name]: _, ...rest } = d.levels;
+  saveLevels(d, level ? { ...rest, [name]: level } : rest);
+}
+/* For a player taken off the roster. Someone in the current session keeps their level until it ends. */
+export function dropLevel(d, name) {
+  if (!d.S || !E.allNames(d.S).includes(name)) setLevel(d, name, '');
 }
 export function courtLabels(labels) {
   const clean = labels.map((x) => String(Number(x)));
@@ -83,6 +101,7 @@ export function rename(d, from, to) {
   d.roster = d.roster.map(replace);
   d.picked = d.picked.map(replace);
   if (d.S) E.renameInSession(d.S, from, to);
+  saveLevels(d, Object.fromEntries(Object.entries(d.levels).map(([n, level]) => [replace(n), level])));
   Archive.renameInRecords(d.history, from, to);
   d.me = replace(d.me);
 }

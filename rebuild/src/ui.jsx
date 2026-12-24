@@ -119,7 +119,19 @@ export function Dialog({ title, children }) {
     </dialog>
   );
 }
-export function RosterPick({ name, selected, action }) {
+export const levelNames = { newbie: 'Newbie', beginner: 'Beginner', intermediate: 'Intermediate' };
+/* One to three bars. Decorative: the level is always written out next to it or in its control. */
+export function LevelBars({ level }) {
+  const filled = Object.keys(levelNames).indexOf(level) + 1;
+  return (
+    <svg className="bars" viewBox="0 0 14 12" aria-hidden="true">
+      {[4, 8, 12].map((h, i) => (
+        <rect key={h} x={i * 5} y={12 - h} width="4" height={h} rx="1" opacity={i < filled ? 1 : 0.3} />
+      ))}
+    </svg>
+  );
+}
+export function RosterPick({ name, level, selected, action }) {
   return (
     <motion.button layout className="pick" aria-pressed={selected} onClick={action}>
       {selected ? (
@@ -129,7 +141,11 @@ export function RosterPick({ name, selected, action }) {
       ) : (
         <Avatar name={name} />
       )}
-      <span>{name}</span>
+      <span>
+        {name}
+        {level && <span className="sr-only">, {levelNames[level]}</span>}
+      </span>
+      {level && <LevelBars level={level} />}
       <i>{selected && <Check size={14} strokeWidth={3.4} />}</i>
     </motion.button>
   );

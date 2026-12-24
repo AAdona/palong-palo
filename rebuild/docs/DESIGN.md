@@ -54,6 +54,7 @@ Everything is at the top of `src/style.css`:
 | **Box score** | `src/Live.jsx` (`Podium`) | The session recap's totals count up from 0 to the real figure. |
 | **Bench** | `.bench` | Resting players as compact pills showing their games played. Players fly between bench and court via shared layout ids. |
 | **Win sweep** | `.sweep` | A lime band crosses the court row when a winner is recorded. |
+| **Level bars** | `src/ui.jsx` (`LevelBars`) | One to three bars for Newbie, Beginner, Intermediate. Always neutral, never lime, and always written out in words beside the control. Shown in setup, *Edit roster* and *Players* only, never on the courts or the recap. |
 | **Countdown** | `CourtRow` | With a match length set, the row counts down, turns amber at *Time*, and chimes once when it reaches zero. |
 
 ## Motion rules
@@ -119,7 +120,7 @@ Everything is at the top of `src/style.css`:
 
 `tests/undo.test.js` covers Undo, and checks that no animation in `style.css` shares a name with one of Tailwind's, which would silently replace it.
 
-`npm test`: 67 tests, all passing.
+`npm test`: 82 tests, all passing.
 
 ## Screens
 

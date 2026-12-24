@@ -5,6 +5,7 @@
 
    A session looks like this:
    { id, created, active: [names], left: [names marked out], baseline: {}, seq: 0,
+     levels: { name: 'newbie' }, match: 'even',
      courts: [{ label: '5', open: true }],
      matches: [{ id, n, c, a: [x, y], b: [x, y], started, done, winner, startedAt, doneAt }] }
    `c` is the court slot (1 to 5). The number painted on the court is courts[c - 1].label.
@@ -13,15 +14,39 @@
 /* How much a repeat costs. `balanced` spreads teammates first, then opponents. `random` ignores who has played
    with or against whom. `partners` spreads teammates first. */
 const WEIGHTS = {
-  balanced: { p: 20, o: 2, g: 60 },
-  random: { p: 0, o: 0, g: 60 },
+  balanced: { p: 20, o: 2, g: 60, l: 25 },
+  random: { p: 0, o: 0, g: 60, l: 25 },
   /* Fresh partners comes before fairness: games played barely counts, and every free
      player is a candidate, so someone with more games can play to make a fresh pair. */
-  partners: { p: 20, o: 1, g: 4, all: true },
+  partners: { p: 20, o: 1, g: 4, l: 2, all: true },
 };
 /* Cost of one extra game. Kept below a repeated partner so a fresh pairing can win over a one-game gap. */
 const GAME_COST = 60;
 const weightsFor = (mode) => WEIGHTS[mode] || WEIGHTS.balanced;
+/* Player levels. They only add to the cost of a match (`l` above, per step of difference), so games
+   played and rest still decide who is due. S.match says how: 'even' wants two teams of equal strength,
+   'similar' wants the same level on a court, 'off' ignores levels. A player without a
+   level counts as the average of the others on that court. */
+const LEVELS = { newbie: 1, beginner: 2, intermediate: 3 };
+const isLevel = (x) => typeof x === 'string' && Object.hasOwn(LEVELS, x);
+function levelCost(S, W) {
+  const levels = S.levels || {};
+  const mode = S.match || 'even';
+  if (mode === 'off' || !Object.keys(levels).length) return null;
+  const of = (p) => (Object.hasOwn(levels, p) && LEVELS[levels[p]]) || 0;
+  return (a0, a1, b0, b1) => {
+    const all = [of(a0), of(a1), of(b0), of(b1)],
+      known = all.filter(Boolean);
+    if (known.length < 2) return 0;
+    const middle = known.reduce((x, y) => x + y, 0) / known.length,
+      [w, x, y, z] = all.map((v) => v || middle);
+    const gap = Math.abs(w + x - y - z);
+    if (mode === 'even') return W.l * gap;
+    const spread = Math.max(...known) - Math.min(...known);
+    // Scaled so that one odd player on a court costs less than being a game behind (`g`).
+    return (W.l * (2 * spread + gap)) / 3;
+  };
+}
 const pk = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 let _uid = 0;
 const uid = () => 'm' + Date.now().toString(36) + (_uid++).toString(36);
@@ -130,6 +155,7 @@ function bestPlan(players, st, rnd, W) {
         b0 = m[2],
         b1 = m[3];
       c += P[a0][a1] + P[b0][b1] + O[a0][b0] + O[a0][b1] + O[a1][b0] + O[a1][b1];
+      if (W.level) c += W.level(pl[a0], pl[a1], pl[b0], pl[b1]);
     }
     if (c < bs) {
       bs = c;
@@ -306,7 +332,8 @@ function fill(S, mode) {
   const pool = freePlayers(S);
   const count = Math.min(slots.length, Math.floor(pool.length / 4));
   if (!count) return [];
-  const W = weightsFor(mode || S.mode),
+  const base = weightsFor(mode || S.mode),
+    W = { ...base, level: levelCost(S, base) },
     st = statsOf(S),
     rnd = rngFrom((Math.random() * 4294967296) >>> 0),
     nextN = S.seq + 1;
@@ -328,7 +355,7 @@ function fill(S, mode) {
   });
 }
 
-function newSession(cfg, names) {
+function newSession(cfg, names, levels) {
   const want = Math.min(Math.max(1, cfg.courts | 0 || 1), MAX_COURTS);
   const labels = (cfg.labels || []).slice(0, want);
   const S = {
@@ -337,6 +364,8 @@ function newSession(cfg, names) {
     active: names.slice(),
     left: [],
     baseline: {},
+    levels: { ...levels },
+    match: cfg.match || 'even',
     seq: 0,
     courts: Array.from({ length: want }, (_, i) => ({ label: String(labels[i] || i + 1), open: true })),
     matches: [],
@@ -674,6 +703,8 @@ function fromLegacy(old) {
 
 export {
     MAX_COURTS,
+    LEVELS,
+    isLevel,
     WEIGHTS,
     newSession,
     newSessionId,

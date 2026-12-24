@@ -2,6 +2,8 @@
    No DOM code here. A saved session is a small record of its logged results:
    { id, created, matches: [{ r, c, a: [x, y], b: [x, y], w: 'a' | 'b' }] }
    Names are the identity, the same as in the schedule engine. */
+import { isLevel } from './engine.js';
+
 const Archive = (() => {
   const APP = 'palong-palo';
   const VERSION = 1;
@@ -96,17 +98,25 @@ const Archive = (() => {
     return list;
   }
 
-  function buildExport(history, S, roster) {
+  /* `levels` was added later. Older versions of the app ignore it, so the version stays the same. */
+  function buildExport(history, S, roster, levels) {
     return {
       app: APP,
       version: VERSION,
       exportedAt: new Date().toISOString(),
       roster: roster.slice(),
+      levels: pickLevels(levels, roster),
       sessions: allSessions(history, S),
     };
   }
 
-  /* Reads backup text. Returns { sessions, roster, skipped } or { error }. */
+  /* The valid levels of these players only. */
+  function pickLevels(levels, names) {
+    const has = (n) => levels && Object.hasOwn(levels, n) && isLevel(levels[n]);
+    return Object.fromEntries(names.filter(has).map((n) => [n, levels[n]]));
+  }
+
+  /* Reads backup text. Returns { sessions, roster, levels, skipped } or { error }. */
   function parseExport(text) {
     if (typeof text !== 'string' || text.length > MAX_FILE) return { error: 'That file is too big to be a backup.' };
     let d;
@@ -128,7 +138,12 @@ const Archive = (() => {
         roster.push(c);
       }
     });
-    return { sessions, roster, skipped: Math.min(d.sessions.length, MAX_SESSIONS) - sessions.length };
+    return {
+      sessions,
+      roster,
+      levels: pickLevels(d.levels, roster),
+      skipped: Math.min(d.sessions.length, MAX_SESSIONS) - sessions.length,
+    };
   }
 
   /* Renaming A to B would put B twice in a match if A and B ever played the same match. */

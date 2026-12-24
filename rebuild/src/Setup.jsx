@@ -39,7 +39,8 @@ export default function Setup({ saveError }) {
   const [labels, setLabels] = useState(cfg.labels);
   const n = picked.length,
     count = cfg.courts,
-    used = Math.min(Math.floor(n / 4), count);
+    used = Math.min(Math.floor(n / 4), count),
+    leveled = picked.filter((name) => d.levels[name]).length;
   const setCfg = (patch) => act((a) => Object.assign(a.cfg, patch));
   const update = (arr) => {
     const next = [...arr, ...labels.slice(arr.length)];
@@ -124,6 +125,7 @@ export default function Setup({ saveError }) {
                 <RosterPick
                   key={name}
                   name={name}
+                  level={d.levels[name]}
                   selected={selected}
                   action={() =>
                     act(
@@ -167,6 +169,36 @@ export default function Setup({ saveError }) {
           </div>
           <h3 className="mt-5">Court numbers</h3>
           <Numbers values={labels.slice(0, count)} change={update} />
+          <h3 className="mt-5">Match by level</h3>
+          <div className="options words" role="group" aria-label="Match by level">
+            {[
+              ['off', 'Off'],
+              ['even', 'Even teams'],
+              ['similar', 'Similar levels'],
+            ].map(([v, text]) => (
+              <button key={v} aria-pressed={cfg.match === v} onClick={() => setCfg({ match: v })}>
+                {text}
+              </button>
+            ))}
+          </div>
+          {cfg.match !== 'off' && (
+            <small className="mt-2">
+              {leveled
+                ? {
+                    even: 'Makes the two teams as equal as it can.',
+                    similar: 'Puts players of the same level together when it can.',
+                  }[cfg.match] +
+                  ' ' +
+                  leveled +
+                  ' of ' +
+                  n +
+                  ' selected players have a level.'
+                : 'Works once your players have levels.'}
+            </small>
+          )}
+          <button className="link self-start" disabled={!roster.length} onClick={() => open('roster')}>
+            Set player levels
+          </button>
           <div className="timer-option row">
             <Timer />
             <div className="mr-auto">

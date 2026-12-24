@@ -18,14 +18,55 @@ import {
 
 import * as E from '../js/engine';
 import Archive from '../js/history';
-import { useApp, Dialog, IconButton, Avatar, Toggle } from './ui';
-import { archiveCurrent, courtLabels, rename, same, participation, sides } from './model';
+import { useApp, Dialog, IconButton, Avatar, Toggle, LevelBars, levelNames } from './ui';
+import {
+  archiveCurrent,
+  courtLabels,
+  rename,
+  same,
+  participation,
+  sides,
+  setLevel,
+  dropLevel,
+} from './model';
 import { Numbers } from './Setup';
 import { Standings, Court } from './Live';
 import { play } from './sound';
 
+/* A phone's own picker, behind a small button. The level itself is written beside the name. */
+function LevelSelect({ name }) {
+  const { d, act } = useApp(),
+    level = d.levels[name] ?? '';
+  return (
+    <label className={'level' + (level ? '' : ' unset')}>
+      <LevelBars level={level} />
+      <select
+        aria-label={'Level for ' + name}
+        value={level}
+        onChange={(e) => {
+          const next = e.target.value;
+          act(
+            (a) => setLevel(a, name, next),
+            next ? name + ' set to ' + levelNames[next] : name + ' has no level',
+            'tap',
+            true,
+            true,
+          );
+        }}
+      >
+        <option value="">No level</option>
+        {Object.entries(levelNames).map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 function NameForm({ from, late = false }) {
-  const { act } = useApp();
+  const { act } = useApp(),
+    [level, pickLevel] = useState('');
   function submit(e) {
     e.preventDefault();
     const form = e.target,
@@ -39,6 +80,8 @@ function NameForm({ from, late = false }) {
         const n = known || name;
         if (!late && a.picked.includes(n)) throw Error(n + ' is already selected.');
         if (!a.roster.includes(n)) a.roster = [...a.roster, n];
+        // Before joining: a late player can be put in a match straight away.
+        if (level) setLevel(a, n, level);
         if (late) {
           if (a.S.active.includes(n)) throw Error(n + ' is already playing.');
           E.playerIn(a.S, n);
@@ -51,21 +94,38 @@ function NameForm({ from, late = false }) {
     );
     if (done && late) {
       form.reset();
+      pickLevel('');
       form.elements.player.focus();
     }
   }
   return (
-    <form onSubmit={submit} className="row my-4">
-      <input
-        name="player"
-        required
-        maxLength={20}
-        defaultValue={from}
-        autoComplete="off"
-        aria-label="Player name"
-        placeholder={late ? 'Late player name' : 'Player name'}
-      />
-      <button className="primary">{from ? 'Save' : 'Add'}</button>
+    <form onSubmit={submit} className="my-4">
+      <div className="row">
+        <input
+          name="player"
+          required
+          maxLength={20}
+          defaultValue={from}
+          autoComplete="off"
+          aria-label="Player name"
+          placeholder={late ? 'Late player name' : 'Player name'}
+        />
+        <button className="primary">{from ? 'Save' : 'Add'}</button>
+      </div>
+      {!from && (
+        <div className="options words mt-2" role="group" aria-label="Level for the new player, optional">
+          {Object.entries(levelNames).map(([v, text]) => (
+            <button
+              type="button"
+              key={v}
+              aria-pressed={level === v}
+              onClick={() => pickLevel(level === v ? '' : v)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }
@@ -77,7 +137,11 @@ function Roster() {
       {d.roster.map((name) => (
         <div className="list" key={name}>
           <Avatar name={name} />
-          <strong className="mr-auto">{name}</strong>
+          <strong className="mr-auto">
+            {name}
+            {d.levels[name] && <small>{levelNames[d.levels[name]]}</small>}
+          </strong>
+          <LevelSelect name={name} />
           <IconButton label={'Rename ' + name} onClick={() => open('rename', { name })}>
             <Pencil />
           </IconButton>
@@ -93,6 +157,7 @@ function Roster() {
                     (a) => {
                       a.roster = a.roster.filter((n) => n !== name);
                       a.picked = a.picked.filter((n) => n !== name);
+                      dropLevel(a, name);
                     },
                     name + ' removed',
                     'leave',
@@ -149,7 +214,7 @@ function Paste() {
   );
 }
 function Players() {
-  const { S, open, edit } = useApp(),
+  const { d, S, open, edit } = useApp(),
     sm = E.summarize(S);
   // Rows keep their places while the sheet is open. Late arrivals appear first, next to the form.
   const [opened] = useState(() => E.allNames(S));
@@ -192,11 +257,16 @@ function Players() {
               <Avatar name={n} />
               <div>
                 {n}
+                {d.levels[n] && <span className="lvl">{levelNames[d.levels[n]]}</span>}
                 <small>
-                  <span className={'status ' + tone}>{where}</span> · {p.played} games · {p.w}W {p.l}L
+                  <span className={'status ' + tone}>{where}</span> ·{' '}
+                  <span className="record">
+                    {p.played} games · {p.w}W {p.l}L
+                  </span>
                 </small>
               </div>
             </button>
+            <LevelSelect name={n} />
             <button
               className="chip"
               aria-pressed={on}
@@ -533,7 +603,7 @@ function History() {
     p.place = prev && prev.w === p.w && prev.l === p.l ? prev.place : i + 1;
   });
   function backup() {
-    const records = Archive.buildExport(d.history, S, d.roster);
+    const records = Archive.buildExport(d.history, S, d.roster, d.levels);
     const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
     link.download = 'palong-palo-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -555,11 +625,15 @@ function History() {
       act(
         (a) => {
           a.history = merged.list;
-          for (const n of imported.roster)
-            if (!a.roster.some((x) => same(x, n))) {
+          for (const n of imported.roster) {
+            const known = a.roster.find((x) => same(x, n));
+            if (!known) {
               a.roster = [...a.roster, n];
               a.picked = [...a.picked, n];
             }
+            // A level already set on this device wins.
+            if (imported.levels[n] && !a.levels[known ?? n]) setLevel(a, known ?? n, imported.levels[n]);
+          }
         },
         merged.added +
           ' added · ' +
