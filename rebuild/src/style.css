@@ -129,7 +129,8 @@ button:active:not(:disabled) {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
-h1:focus {
+h1:focus,
+h2:focus {
   outline: none;
 }
 svg {
@@ -586,6 +587,7 @@ dialog {
   color: var(--text);
   max-height: 90dvh;
   width: min(500px, 94vw);
+  overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
@@ -599,10 +601,49 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 .sheet {
-  padding: 22px;
+  --pad: 22px;
+  padding: 0 var(--pad) var(--pad);
 }
-.sheet > .row:first-child {
-  justify-content: space-between;
+/* Back, the title and Close stay in reach however far a list is scrolled, and so does an error. */
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--pad)) 8px;
+  padding: calc(var(--pad) - 8px) var(--pad) 8px;
+  background: var(--surface);
+}
+.sheet-head h2 {
+  margin-right: auto;
+  min-width: 0;
+}
+.sheet-head .icon {
+  margin-right: -10px;
+}
+.sheet-head .icon:first-child {
+  margin: 0 -4px 0 -10px;
+}
+.sheet-head .error {
+  margin-top: 4px;
+}
+/* One sheet opening from another, or giving way to the one underneath. */
+dialog[data-step] .pane {
+  animation: pane-on 0.2s var(--ease-out);
+}
+dialog[data-step='back'] .pane {
+  animation-name: pane-back;
+}
+@keyframes pane-on {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+@keyframes pane-back {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
 }
 .sheet .row .primary {
   width: auto;
@@ -1416,7 +1457,7 @@ nav button {
     display: none;
   }
   .sheet {
-    padding: 18px;
+    --pad: 18px;
   }
   dialog {
     margin: auto auto 0;

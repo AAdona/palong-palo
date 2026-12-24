@@ -122,17 +122,27 @@ export function participation(S) {
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
 }
 
-/* Whether an open sheet still makes sense after another phone changed the session. */
-const ANY_TIME = ['settings', 'history', 'roster', 'paste', 'add', 'rename', 'session', 'account'];
-export function sheetStands({ type, id, slot, name }, before, after) {
-  if (ANY_TIME.includes(type)) return true;
-  if (before?.id !== after?.id) return false;
-  if (!after) return true;
-  if (slot && !after.courts[slot - 1]) return false;
-  if (name && !E.allNames(after).includes(name)) return false;
-  if (type === 'swap') return JSON.stringify(E.locate(before, name)) === JSON.stringify(E.locate(after, name));
-  const match = (S) => JSON.stringify(E.findMatch(S, id));
-  return !id || (!!E.findMatch(after, id) && match(before) === match(after));
+/* ---------- which screen, and which sheets still make sense on it ---------- */
+/* The same text while the organizer is on the same screen of the same session. */
+export const screenOf = ({ view, S }) => (view === 'setup' ? 'setup' : (S.finished ? 'wrap ' : 'live ') + S.id);
+
+const IN_SESSION = ['players', 'courts', 'court', 'stats', 'details', 'result', 'fix', 'swap', 'standings', 'shuffle'];
+/* Whether the player, match or court a sheet is about is still there. Asked after every change, because
+   drawing a sheet about something that is gone would blank the whole app. */
+export function sheetExists({ type, id, slot, name }, { S, roster }) {
+  if (!IN_SESSION.includes(type)) return !name || roster.includes(name);
+  if (!S || (slot && !S.courts[slot - 1]) || (id && !E.findMatch(S, id))) return false;
+  return !name || E.allNames(S).includes(name);
+}
+/* The same after a change from another phone. Someone may be choosing right now, so what they are
+   choosing about must not have changed either. */
+export function sheetStands(sheet, before, after) {
+  if (!sheetExists(sheet, after)) return false;
+  const { type, id, name } = sheet;
+  if (type !== 'confirm' && !IN_SESSION.includes(type)) return true;
+  if (before.S?.id !== after.S?.id) return false;
+  const about = ({ S }) => JSON.stringify(type === 'swap' ? E.locate(S, name) : id && E.findMatch(S, id));
+  return about(before) === about(after);
 }
 
 /* ---------- Undo ---------- */

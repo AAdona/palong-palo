@@ -144,7 +144,7 @@ function Pair({ m, side, detail }) {
                 (a) => score(E.findMatch(a.S, m.id), side, v - m.points[side]),
                 'Score updated',
                 v > m.points[side] ? 'hit' : 'undo',
-                true,
+                'stay',
                 true,
               )
             }
@@ -166,7 +166,7 @@ export function Court({ slot, detail }) {
   const toggle = () =>
     edit((s) => E.setCourtOpen(s, slot, !court.open), label + (court.open ? ' closed' : ' opened'));
   return (
-    <motion.article layout="position" className="panel court">
+    <motion.article layout={detail ? false : 'position'} className="panel court">
       <div className="row mb-4">
         <h2>
           <CourtIcon />
@@ -212,7 +212,7 @@ export function Court({ slot, detail }) {
                       },
                       'Point scoring enabled',
                       'tap',
-                      true,
+                      'stay',
                       true,
                     )
                   }

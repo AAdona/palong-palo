@@ -500,23 +500,25 @@ test('several phones changing things in any order end up the same, with no resul
   }
 });
 test('an open sheet closes when another phone changes what it is about', () => {
-  const d = fresh();
-  newGame(d);
-  const S = d.S,
-    m = S.matches[0],
+  const before = fresh();
+  newGame(before);
+  const m = before.S.matches[0],
     [name] = m.a;
-  const next = structuredClone(S);
-  const stands = (sheet, after = next) => sheetStands(sheet, S, after);
+  const after = structuredClone(before);
+  const stands = (sheet, d = after) => sheetStands(sheet, before, d);
   for (const sheet of [{ type: 'players' }, { type: 'court', slot: 2 }, { type: 'result', id: m.id }, { type: 'swap', name }])
     assert.ok(stands(sheet), sheet.type + ' stays when nothing changed');
-  E.startMatch(next, m.id);
-  E.setResult(next, m.id, 'a');
-  E.fill(next);
+  E.startMatch(after.S, m.id);
+  E.setResult(after.S, m.id, 'a');
+  E.fill(after.S);
   assert.ok(stands({ type: 'players' }));
   assert.ok(!stands({ type: 'result', id: m.id }) && !stands({ type: 'swap', name }));
-  next.courts.length = 1;
-  next.matches = next.matches.filter((x) => x.id !== m.id);
+  after.S.courts.length = 1;
+  after.S.matches = after.S.matches.filter((x) => x.id !== m.id);
   assert.ok(!stands({ type: 'court', slot: 2 }) && !stands({ type: 'result', id: m.id }));
-  for (const type of ['players', 'courts', 'confirm', 'details']) assert.ok(!stands({ type }, null), type);
-  for (const type of ['settings', 'history', 'rename', 'add']) assert.ok(stands({ type, name: 'x' }, null), type);
+  const gone = { ...after, S: null, roster: before.roster.filter((n) => n !== 'Adi') };
+  for (const type of ['players', 'courts', 'confirm', 'details']) assert.ok(!stands({ type }, gone), type);
+  for (const type of ['settings', 'history', 'add']) assert.ok(stands({ type }, gone), type);
+  // Removed from the roster on the other phone.
+  assert.ok(stands({ type: 'rename', name: 'Gelo' }, gone) && !stands({ type: 'rename', name: 'Adi' }, gone));
 });

@@ -53,7 +53,7 @@ function LevelSelect({ name }) {
             (a) => setLevel(a, name, next),
             next ? name + ' set to ' + levelNames[next] : name + ' has no level',
             'tap',
-            true,
+            'stay',
             true,
           );
         }}
@@ -68,6 +68,7 @@ function LevelSelect({ name }) {
     </label>
   );
 }
+/* Adds players one after another, or with `from`, renames one. */
 function NameForm({ from, late = false }) {
   const { act } = useApp(),
     [level, pickLevel] = useState('');
@@ -93,10 +94,10 @@ function NameForm({ from, late = false }) {
       },
       from ? 'Player renamed' : name + ' added',
       from ? 'tap' : 'join',
-      late,
+      from ? 'back' : 'stay',
       late,
     );
-    if (done && late) {
+    if (done && !from) {
       form.reset();
       pickLevel('');
       form.elements.player.focus();
@@ -138,8 +139,9 @@ function Roster() {
   return (
     <>
       <NameForm />
-      {d.roster.map((name) => (
-        <div className="list" key={name}>
+      {/* Keyed by place, so a renamed player keeps their row and the keyboard focus in it. */}
+      {d.roster.map((name, i) => (
+        <div className="list" key={i}>
           <Avatar name={name} />
           <strong className="mr-auto">
             {name}
@@ -165,7 +167,9 @@ function Roster() {
                     },
                     name + ' removed',
                     'leave',
+                    'back',
                   ),
+                name,
               )
             }
           >
@@ -209,6 +213,7 @@ function Paste() {
             },
             'List applied',
             'join',
+            'back',
           )
         }
       >
@@ -220,10 +225,17 @@ function Paste() {
 function Players() {
   const { d, S, open, edit } = useApp(),
     sm = E.summarize(S);
-  // Rows keep their places while the sheet is open. Late arrivals appear first, next to the form.
-  const [opened] = useState(() => E.allNames(S));
-  const names = E.allNames(S);
-  const rows = [...names.filter((n) => !opened.includes(n)), ...opened.filter((n) => names.includes(n))];
+  // Rows keep their places while the sheet is open, also after a rename. Late arrivals appear first,
+  // next to the form.
+  const order = useRef([]);
+  const names = E.allNames(S),
+    added = names.filter((n) => !order.current.includes(n)),
+    gone = order.current.filter((n) => !names.includes(n));
+  order.current =
+    added.length === 1 && gone.length === 1
+      ? order.current.map((n) => (n === gone[0] ? added[0] : n))
+      : [...added, ...order.current.filter((n) => names.includes(n))];
+  const rows = order.current;
   function toggle(n, on) {
     edit(
       (s) => {
@@ -235,7 +247,6 @@ function Players() {
       },
       n + (on ? ' is out for today' : ' is back in'),
       on ? 'leave' : 'join',
-      true,
     );
   }
   return (
@@ -290,7 +301,7 @@ function Players() {
   );
 }
 function Detail({ name }) {
-  const { S, open } = useApp();
+  const { S } = useApp();
   const p = E.summarize(S).per[name];
   const others = S.active.filter((n) => n !== name);
   const met = others.filter((n) => p.partners.has(n));
@@ -311,9 +322,6 @@ function Detail({ name }) {
       ))}
       <h3 className="mt-5">Still to partner</h3>
       <p>{others.filter((n) => !met.includes(n)).join(', ') || 'Everyone has teamed up.'}</p>
-      <button className="secondary mt-5" onClick={() => open('players')}>
-        Back to players
-      </button>
     </>
   );
 }
@@ -326,13 +334,15 @@ function Swap({ name }) {
     .filter((m) => !m.started && !m.done)
     .flatMap((m) => m.a.concat(m.b))
     .filter((n) => n !== name);
-  const remove = (n) => edit((s) => E.playerOut(s, name, n), name + ' is out for today', 'leave');
+  const remove = (n) => edit((s) => E.playerOut(s, name, n), name + ' is out for today', 'leave', 'back');
   const swap = (n) =>
     edit(
       (s) => {
         if (!E.swapPlayers(s, loc ? name : n, loc ? n : name)) throw Error('Player is no longer available.');
       },
       name + ' and ' + n + ' swapped',
+      'tap',
+      'back',
     );
   return (
     <>
@@ -389,9 +399,14 @@ function Fix({ name, id }) {
           className="list"
           key={n}
           onClick={() =>
-            edit((s) => {
-              if (!E.replacePlayed(s, id, name, n)) throw Error('Player is unavailable.');
-            }, 'Players corrected')
+            edit(
+              (s) => {
+                if (!E.replacePlayed(s, id, name, n)) throw Error('Player is unavailable.');
+              },
+              'Players corrected',
+              'tap',
+              'back',
+            )
           }
         >
           <Avatar name={n} />
@@ -412,7 +427,7 @@ function Result({ id }) {
       },
       m[side].join(' + ') + ' won!',
       'end',
-      false,
+      'back',
       true,
     );
   }
@@ -453,6 +468,7 @@ function Result({ id }) {
                   },
                   'Winner cleared',
                   'undo',
+                  'back',
                 )
               }
             >
@@ -486,7 +502,7 @@ function Courts() {
                     s.courts[i].label = x;
                   }),
                 'Court numbers saved',
-              )
+              ) && setTyped([])
             }
           >
             Save numbers
@@ -505,8 +521,6 @@ function Courts() {
                       edit(
                         (s) => E.setCourtOpen(s, i + 1, !c.open),
                         'Court ' + c.label + (c.open ? ' closed' : ' opened'),
-                        'tap',
-                        true,
                       )
                     }
                   />
@@ -515,7 +529,7 @@ function Courts() {
             </>
           )}
           {S.courts.length < E.MAX_COURTS && (
-            <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join', true)}>
+            <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join')}>
               <Plus /> Add court
             </button>
           )}
@@ -688,6 +702,7 @@ function History() {
                   },
                   'Saved results cleared',
                   'leave',
+                  'back',
                 ),
             )
           }
@@ -707,7 +722,7 @@ const phases = {
   failed: [CloudAlert, 'Sync failed'],
 };
 function Account() {
-  const { cloud, open, confirm, fail, message, close } = useApp(),
+  const { cloud, open, confirm, fail, message, back } = useApp(),
     { user, status, ready } = cloud;
   useEffect(() => void cloud.prepare(), []);
   if (!cloud.available) return null;
@@ -755,7 +770,7 @@ function Account() {
               async () => {
                 try {
                   await cloud.erase();
-                  close();
+                  back('settings');
                   message('Cloud data deleted');
                 } catch {
                   fail('Your cloud data was not deleted. Check your connection and try again.');
@@ -782,7 +797,7 @@ function GoogleMark() {
 }
 /* Two phones changed the current session. They cannot be mixed, so one is kept. */
 function ChooseSession() {
-  const { cloud, close } = useApp(),
+  const { cloud, back } = useApp(),
     { local, remote, phase } = cloud.status;
   if (phase !== 'choose') return <p>This is already sorted out.</p>;
   const when = (s) =>
@@ -803,7 +818,7 @@ function ChooseSession() {
           className="list"
           key={keep}
           onClick={() => {
-            close();
+            back();
             cloud.choose(keep);
           }}
         >
@@ -821,10 +836,10 @@ function ChooseSession() {
 }
 /* Someone else signed in on this phone before. */
 function ChooseAccount() {
-  const { cloud, close } = useApp();
+  const { cloud, back } = useApp();
   if (cloud.status.phase !== 'choose-account') return <p>This is already sorted out.</p>;
   const pick = (what) => () => {
-    close();
+    back();
     cloud.answer(what);
   };
   return (
@@ -856,8 +871,7 @@ function ChooseAccount() {
 function Settings() {
   const { d, S, act, theme, setTheme, fail } = useApp();
   const names = [...new Set([...(S ? E.allNames(S) : []), ...d.roster])];
-  const update = (patch) =>
-    act((a) => Object.assign(a, patch), '', patch.volume === undefined ? 'tap' : null, true);
+  const update = (patch) => act((a) => Object.assign(a, patch), '', patch.volume === undefined ? 'tap' : null);
   async function notifications() {
     if (d.notify) return update({ notify: false });
     if (!('Notification' in window)) return fail('Notifications are unavailable in this browser.');
@@ -943,70 +957,80 @@ function Settings() {
     </>
   );
 }
-export default function Sheets() {
-  const { sheet: q, edit, S, close } = useApp();
-  const entries = {
-    settings: ['Settings', Settings],
-    session: ['Which session?', ChooseSession],
-    account: ['Different account', ChooseAccount],
-    history: ['Saved results', History],
-    players: ['Players', Players],
-    roster: ['Edit roster', Roster],
-    paste: ['Paste a list', Paste],
-    add: ['Add player', NameForm],
-    rename: ['Rename player', () => <NameForm from={q.name} />],
-    courts: ['Courts & session', Courts],
-    court: ['Court ' + (S?.courts[q.slot - 1]?.label ?? ''), () => <Court slot={q.slot} detail />],
-    stats: ['Game stats', Stats],
-    details: [q.name, Detail],
-    result: ['Winner', Result],
-    fix: ['Correct players', Fix],
-    swap: [q.name, Swap],
-    standings: ['Standings', () => <Standings rows={E.wrapUp(S).rows} />],
-    confirm: [
-      q.title,
-      () => (
-        <>
-          <p>{q.body}</p>
-          <div className="row mt-5">
-            <button className="secondary" onClick={close}>
-              Cancel
-            </button>
-            <button className="primary" onClick={q.run}>
-              {q.label}
-            </button>
-          </div>
-        </>
-      ),
-    ],
-    shuffle: [
-      'Shuffle matches',
-      () => (
-        <>
-          <p>Only up next matches change. Started and completed games stay in place.</p>
-          <button
-            className="list mt-4"
-            onClick={() => edit((s) => E.reroll(s, 'random'), 'Matches shuffled')}
-          >
-            <Shuffle />
-            <div>
-              Total shuffle<small>Mix teams, then return to balanced rotation.</small>
-            </div>
-          </button>
-          <button className="list" onClick={() => edit((s) => E.reroll(s, 'partners'), 'Fresh partners on')}>
-            <Users />
-            <div>
-              Fresh partners<small>Prioritize new teammates until the next total shuffle.</small>
-            </div>
-          </button>
-        </>
-      ),
-    ],
-  };
-  const [title, Content] = entries[q.type];
+function Confirm({ body, label, run }) {
+  const { back } = useApp();
   return (
-    <Dialog title={title}>
-      <Content {...q} />
+    <>
+      <p>{body}</p>
+      <div className="row mt-5">
+        <button className="secondary" onClick={() => back()}>
+          Cancel
+        </button>
+        <button className="primary" onClick={run}>
+          {label}
+        </button>
+      </div>
+    </>
+  );
+}
+function ShuffleMatches() {
+  const { edit } = useApp();
+  const remake = (mode, text) => () => edit((s) => E.reroll(s, mode), text, 'tap', 'back');
+  return (
+    <>
+      <p>Only up next matches change. Started and completed games stay in place.</p>
+      <button className="list mt-4" onClick={remake('random', 'Matches shuffled')}>
+        <Shuffle />
+        <div>
+          Total shuffle<small>Mix teams, then return to balanced rotation.</small>
+        </div>
+      </button>
+      <button className="list" onClick={remake('partners', 'Fresh partners on')}>
+        <Users />
+        <div>
+          Fresh partners<small>Prioritize new teammates until the next total shuffle.</small>
+        </div>
+      </button>
+    </>
+  );
+}
+/* Every sheet: its title, and what it shows. */
+const all = {
+  settings: ['Settings', Settings],
+  session: ['Which session?', ChooseSession],
+  account: ['Different account', ChooseAccount],
+  history: ['Saved results', History],
+  players: ['Players', Players],
+  roster: ['Edit roster', Roster],
+  paste: ['Paste a list', Paste],
+  add: ['Add player', NameForm],
+  rename: ['Rename player', ({ name }) => <NameForm from={name} />],
+  courts: ['Courts & session', Courts],
+  court: [({ slot }, S) => 'Court ' + E.courtLabel(S, slot), ({ slot }) => <Court slot={slot} detail />],
+  stats: ['Game stats', Stats],
+  details: [({ name }) => name, Detail],
+  result: ['Winner', Result],
+  fix: ['Correct players', Fix],
+  swap: [({ name }) => name, Swap],
+  standings: ['Standings', () => <Standings rows={E.wrapUp(useApp().S).rows} />],
+  confirm: [({ title }) => title, Confirm],
+  shuffle: ['Shuffle matches', ShuffleMatches],
+};
+export default function Sheets() {
+  const { stack, S } = useApp(),
+    top = stack.at(-1),
+    [title] = all[top.type];
+  return (
+    <Dialog title={typeof title === 'string' ? title : title(top, S)}>
+      {/* The sheets underneath stay as they are, with what was typed in them. */}
+      {stack.map(({ uid, type, ...about }) => {
+        const Body = all[type][1];
+        return (
+          <div key={uid} className="pane" hidden={uid !== top.uid}>
+            <Body {...about} />
+          </div>
+        );
+      })}
     </Dialog>
   );
 }

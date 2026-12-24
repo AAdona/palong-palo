@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, useReducedMotion } from 'framer-motion';
 import { motion } from 'framer-motion';
-import { X, Check, Minus, Plus, Undo2 } from 'lucide-react';
+import { X, ArrowLeft, Check, Minus, Plus, Undo2 } from 'lucide-react';
 
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
@@ -78,14 +78,27 @@ export function Toast() {
     )
   );
 }
+/* One window for every sheet. The newest is shown; the ones it was opened from wait underneath. */
 export function Dialog({ title, children }) {
-  const { close, error } = useApp(),
-    dialog = useRef();
-  useEffect(() => {
+  const { close, back, stack, error } = useApp(),
+    dialog = useRef(),
+    heading = useRef(),
+    depth = useRef(stack.length);
+  const top = stack.at(-1);
+  useLayoutEffect(() => {
     const el = dialog.current;
     el.showModal();
     return () => el.close();
   }, []);
+  // A sheet that was just opened starts at its title. One that is returned to is as it was left.
+  useLayoutEffect(() => {
+    const el = dialog.current,
+      { scroll = 0, focus } = top.place ?? {};
+    if (stack.length !== depth.current) el.dataset.step = stack.length > depth.current ? 'on' : 'back';
+    depth.current = stack.length;
+    el.scrollTop = scroll;
+    (focus?.isConnected ? focus : heading.current).focus({ preventScroll: true });
+  }, [top.uid]);
   return (
     <dialog
       ref={dialog}
@@ -99,18 +112,27 @@ export function Dialog({ title, children }) {
       aria-labelledby="sheet-title"
     >
       <div className="sheet">
-        <div className="row mb-4">
-          <h2 id="sheet-title">{title}</h2>
-          <IconButton label="Close" onClick={close}>
-            <X />
-          </IconButton>
+        <div className="sheet-head">
+          <div className="row">
+            {stack.length > 1 && (
+              <IconButton label="Back" onClick={() => back()}>
+                <ArrowLeft />
+              </IconButton>
+            )}
+            <h2 id="sheet-title" ref={heading} tabIndex={-1}>
+              {title}
+            </h2>
+            <IconButton label="Close" onClick={close}>
+              <X />
+            </IconButton>
+          </div>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
         </div>
         {children}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
       </div>
       {/* Sheets that stay open confirm each change here: the page behind them is inert. */}
       <div className="sheet-toast" role="status">

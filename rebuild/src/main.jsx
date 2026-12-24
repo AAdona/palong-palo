@@ -3,7 +3,19 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor } from 'lucide-react';
 import * as E from '../js/engine';
-import { load, key, nextMatch, toReveal, undoStep, keepUndo, applyUndo, sheetStands } from './model';
+import {
+  load,
+  key,
+  nextMatch,
+  toReveal,
+  undoStep,
+  keepUndo,
+  applyUndo,
+  screenOf,
+  sheetExists,
+  sheetStands,
+} from './model';
+import { push, pop, popTo, cut } from './stack';
 import { Context, IconButton, Toast } from './ui';
 import { unlock, play, notifyTurn } from './sound';
 import { useCloud } from './useCloud';
@@ -29,14 +41,23 @@ function App() {
   function setData(next) {
     latest.current = next;
     setState(next);
+    trim((sheet) => sheetExists(sheet, next));
   }
   const [theme, setMode] = useState(document.documentElement.dataset.theme);
-  const [sheet, setSheet] = useState(null),
-    [toast, setToast] = useState(null),
+  // Sheets opened from sheets, the newest last. Kept in a ref too, for the same reason as `latest`.
+  const [stack, setStack] = useState([]),
+    sheets = useRef(stack),
+    moved = useRef(-Infinity);
+  const [toast, setToast] = useState(null),
     [error, setError] = useState('');
   const [saveError, setSaveError] = useState(false);
   // The last game action. It outlives its toast: opened sheets and settings do not use it up.
-  const [lastStep, setLastStep] = useState(null);
+  const [lastStep, setStep] = useState(null),
+    undoable = useRef(null);
+  function setLastStep(step) {
+    undoable.current = step;
+    setStep(step);
+  }
   const [reveal, setReveal] = useState(null);
   const [launch, setLaunch] = useState(() => {
     try {
@@ -55,6 +76,7 @@ function App() {
   }
   const timer = useRef(),
     alertTimer = useRef(),
+    pressed = useRef(),
     lastFocus = useRef();
   const S = d.S,
     setup = d.view === 'setup',
@@ -88,37 +110,76 @@ function App() {
     timer.current = setTimeout(() => setToast(null), 4500);
   }
   function fail(text) {
-    if (document.querySelector('dialog[open]')) setError(text);
+    if (sheets.current.length) setError(text);
     else message(text);
     play('error', d);
   }
-  function open(type, props = {}) {
-    if (!sheet) lastFocus.current = document.activeElement;
+  useEffect(() => {
+    const click = (e) => {
+      // The second tap of a double tap would press whatever a new sheet, or the page, put under the
+      // finger. A click made with the keyboard has no `detail`.
+      const { x, y } = pressed.current ?? {},
+        again = !pressed.current || Math.hypot(e.clientX - x, e.clientY - y) < 40;
+      if (e.detail && again && e.timeStamp - moved.current < 300) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else pressed.current = { button: e.target.closest('button'), x: e.clientX, y: e.clientY };
+    };
+    document.addEventListener('click', click, true);
+    return () => document.removeEventListener('click', click, true);
+  }, []);
+  function show(next) {
+    if (next === sheets.current) return;
+    sheets.current = next;
+    moved.current = performance.now();
+    setStack(next);
     setError('');
+  }
+  function open(type, props = {}) {
+    const scroll = document.querySelector('dialog[open]')?.scrollTop,
+      // Not `activeElement`: Safari does not focus a button that is tapped.
+      focus = pressed.current?.button;
+    if (!sheets.current.length) lastFocus.current = focus;
     setToast(null);
-    setSheet({ type, ...props });
+    show(push(sheets.current, { type, ...props }, { scroll, focus }));
     play('tap', d);
   }
+  /* To the sheet this one was opened from, or to the page. `to` skips back to a sheet of that type. */
+  function back(to) {
+    const next = to ? popTo(sheets.current, to) : pop(sheets.current);
+    if (next.length) show(next);
+    else close();
+  }
+  function trim(stands) {
+    const next = cut(sheets.current, stands);
+    if (next.length) show(next);
+    else close();
+  }
   function close() {
-    setSheet(null);
-    setError('');
+    if (!sheets.current.length) return;
+    show([]);
     requestAnimationFrame(() => {
       if (lastFocus.current?.isConnected) lastFocus.current.focus({ preventScroll: true });
       else document.querySelector('h1')?.focus({ preventScroll: true });
     });
   }
-  function undoLast(step = lastStep) {
+  function undoLast(step = undoable.current) {
     if (!step) return;
     clearTimeout(alertTimer.current);
     setReveal(null);
-    setData(applyUndo(latest.current, step));
+    const before = latest.current;
+    setData(applyUndo(before, step));
+    if (screenOf(latest.current) !== screenOf(before)) close();
     setLastStep(null);
     play('undo', d);
     message('Undone: ' + step.text);
   }
-  const confirm = (title, body, label, run) => open('confirm', { title, body, label, run });
-  /* Returns whether the change was made. */
-  function act(change, text = '', cue = 'tap', keep = false, undo = false) {
+  /* `name` is the roster player it is about, if any. */
+  const confirm = (title, body, label, run, name) => open('confirm', { title, body, label, run, name });
+  /* Makes a change and saves it. `after` is what the open sheet does then: 'stay', go 'back' to the one it
+     was opened from, or go back to a sheet of that type. A change of screen closes them all.
+     Returns whether the change was made. */
+  function act(change, text = '', cue = 'tap', after = 'stay', undo = false) {
     const d = latest.current,
       a = structuredClone(d);
     try {
@@ -127,17 +188,24 @@ function App() {
       fail(e.message);
       return false;
     }
-    const step = undo ? undoStep(d, a, text) : keepUndo(lastStep, d, a);
+    const step = undo ? undoStep(d, a, text) : keepUndo(undoable.current, d, a);
+    const from = sheets.current.at(-1);
     setData(a);
     setLastStep(step);
     setError('');
-    const dialogStays = keep && document.querySelector('dialog[open]');
-    if (!keep && document.querySelector('dialog[open]')) close();
+    if (screenOf(a) !== screenOf(d)) close();
+    else if (after !== 'stay' && after !== 'back') back(after);
+    // When the change removed what the sheet was about, it has closed by itself already.
+    else if (after === 'back' && from === sheets.current.at(-1)) back();
     // Reveal what the engine just made. The state above is already final; this is display only.
     const fresh = toReveal(d, a);
     const pref = a.reveal ?? 'full';
     if (fresh.length && pref !== 'off') {
-      const calm = pref === 'compact' || dialogStays || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // The full one would play unseen behind a sheet that is still open.
+      const calm =
+        pref === 'compact' ||
+        sheets.current.length > 0 ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches;
       setReveal({
         id: fresh.map((m) => m.id).join(),
         mode: calm ? 'compact' : 'full',
@@ -146,7 +214,7 @@ function App() {
     }
     let notice = text;
     const next = nextMatch(a.S, a.me);
-    const assigned = next && next.id !== turn?.id && d.me === a.me;
+    const assigned = next && next.id !== nextMatch(d.S, d.me)?.id && d.me === a.me;
     if (assigned) {
       const body = a.me + ', you’re up next on Court ' + E.courtLabel(a.S, next.c) + '!';
       if (a.notify) notifyTurn(body);
@@ -157,7 +225,7 @@ function App() {
     if (!a.sound || cue === 'start') clearTimeout(alertTimer.current);
     if (cue && !(assigned && cue === 'next')) play(cue, a);
     const newQueue = a.S?.matches.some(
-      (m) => !m.done && !m.started && !S?.matches.some((x) => x.id === m.id),
+      (m) => !m.done && !m.started && !d.S?.matches.some((x) => x.id === m.id),
     );
     if (assigned || (newQueue && cue !== 'next' && !a.me)) {
       clearTimeout(alertTimer.current);
@@ -173,21 +241,25 @@ function App() {
     // A change from another phone. It is not a tap here: no sound, no reveal, and Undo ends if it is out of date.
     commit(next) {
       const before = latest.current,
-        step = keepUndo(lastStep, before, next);
-      if (lastStep && !step) {
+        step = keepUndo(undoable.current, before, next);
+      if (undoable.current && !step) {
         setLastStep(null);
         setToast((t) => t && { ...t, undo: null });
       }
-      if (sheet && !sheetStands(sheet, before.S, next.S)) close();
+      const open = sheets.current;
+      trim((sheet) => sheetStands(sheet, before, next));
       setData(next);
+      // It closed on its own, so a tap that was already on its way was meant for it, wherever it lands.
+      if (open !== sheets.current) pressed.current = null;
     },
     ask(kind) {
-      if (document.querySelector('dialog[open]') && sheet?.type !== 'settings')
+      const top = sheets.current.at(-1);
+      if (top && top.type !== 'settings')
         message('Your account needs an answer. Open Settings when you’re ready.');
       else open(kind === 'account' ? 'account' : 'session');
     },
   });
-  const edit = (fn, text, cue = 'tap', keep = false) => act((a) => fn(a.S), text, cue, keep, true);
+  const edit = (fn, text, cue = 'tap', after = 'stay') => act((a) => fn(a.S), text, cue, after, true);
   const ThemeIcon = { system: Monitor, dark: Moon, light: Sun }[theme];
   return (
     <Context.Provider
@@ -197,8 +269,9 @@ function App() {
         act,
         edit,
         open,
+        back,
         close,
-        sheet,
+        stack,
         error,
         fail,
         confirm,
@@ -276,9 +349,9 @@ function App() {
           </Suspense>
         )}
       </motion.main>
-      {sheet && (
-        <Suspense fallback={<div className="skeleton" />}>
-          <Sheets key={sheet.type} />
+      {stack.length > 0 && (
+        <Suspense fallback={null}>
+          <Sheets />
         </Suspense>
       )}
       <AnimatePresence>
@@ -292,7 +365,7 @@ function App() {
       </p>
       <AnimatePresence>{launch && <Launch done={launched} />}</AnimatePresence>
       <div className="toast-host" role="status">
-        {!sheet && <Toast />}
+        {!stack.length && <Toast />}
       </div>
     </Context.Provider>
   );
