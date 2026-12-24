@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
         try {
           return await fetch(req);
         } catch {
-          return cache.match('index.html');
+          return cache.match('/');
         }
       }
       const saved = await cache.match(req);

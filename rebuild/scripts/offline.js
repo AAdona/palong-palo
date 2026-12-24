@@ -20,7 +20,8 @@ writeFileSync(
   'const CACHE = "electric-' +
     hash.update(source).digest('hex').slice(0, 16) +
     '", FILES = ' +
-    JSON.stringify(files) +
+    // Hosts may redirect /index.html to /, and browsers refuse to open a page saved from a redirect.
+    JSON.stringify(files.map((path) => (path === 'index.html' ? '/' : path))) +
     ';\n' +
     source,
 );
