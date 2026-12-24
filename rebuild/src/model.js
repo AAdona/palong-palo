@@ -32,6 +32,8 @@ export function load(storage) {
     ...data,
     history: Archive.cleanList(history),
     levels: Object.fromEntries(Object.entries(data.levels ?? {}).filter(([, level]) => E.isLevel(level))),
+    // What this phone and the signed-in account last agreed on. See src/sync.js.
+    cloud: typeof data.cloud?.uid === 'string' ? data.cloud : null,
     roster,
     picked,
     S,
@@ -118,6 +120,19 @@ export function participation(S) {
     .sort((a, b) => b.total - a.total || b.done - a.done || a.name.localeCompare(b.name));
   const base = rows.some((r) => !r.late) ? rows.filter((r) => !r.late) : rows;
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
+}
+
+/* Whether an open sheet still makes sense after another phone changed the session. */
+const ANY_TIME = ['settings', 'history', 'roster', 'paste', 'add', 'rename', 'session', 'account'];
+export function sheetStands({ type, id, slot, name }, before, after) {
+  if (ANY_TIME.includes(type)) return true;
+  if (before?.id !== after?.id) return false;
+  if (!after) return true;
+  if (slot && !after.courts[slot - 1]) return false;
+  if (name && !E.allNames(after).includes(name)) return false;
+  if (type === 'swap') return JSON.stringify(E.locate(before, name)) === JSON.stringify(E.locate(after, name));
+  const match = (S) => JSON.stringify(E.findMatch(S, id));
+  return !id || (!!E.findMatch(after, id) && match(before) === match(after));
 }
 
 /* ---------- Undo ---------- */

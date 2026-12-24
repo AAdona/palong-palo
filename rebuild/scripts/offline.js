@@ -1,12 +1,16 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
+// Firebase (src/cloud.js) is left out: only people who sign in download it.
 const files = [
   'index.html',
   'theme.js',
   'manifest.webmanifest',
   'mark.svg',
-  ...['assets', 'icons'].flatMap((dir) => readdirSync('dist/' + dir).map((name) => dir + '/' + name)),
+  ...['assets', 'icons'].flatMap((dir) => readdirSync('dist/' + dir)
+      .filter((name) => !name.startsWith('cloud-'))
+      .map((name) => dir + '/' + name),
+  ),
 ];
 const hash = createHash('sha256');
 for (const path of files) hash.update(readFileSync('dist/' + path));

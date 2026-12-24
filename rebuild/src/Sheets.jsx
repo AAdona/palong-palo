@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Download,
   Upload,
@@ -14,6 +14,10 @@ import {
   Sun,
   Moon,
   Monitor,
+  Cloud,
+  CloudOff,
+  CloudAlert,
+  RefreshCw,
 } from 'lucide-react';
 
 import * as E from '../js/engine';
@@ -694,6 +698,161 @@ function History() {
     </>
   );
 }
+const phases = {
+  synced: [Cloud, 'Synced'],
+  saving: [RefreshCw, 'Syncing…'],
+  waiting: [CloudOff, 'Waiting to sync', 'Your changes are saved on this phone and will sync when you’re back online.'],
+  choose: [CloudAlert, 'Waiting for your choice', 'Two phones changed the current session.'],
+  'choose-account': [CloudAlert, 'Waiting for your choice', 'This phone has data from another account.'],
+  failed: [CloudAlert, 'Sync failed'],
+};
+function Account() {
+  const { cloud, open, confirm, fail, message, close } = useApp(),
+    { user, status, ready } = cloud;
+  useEffect(() => void cloud.prepare(), []);
+  if (!cloud.available) return null;
+  if (!user || status.phase === 'off')
+    return (
+      <section className="account">
+        <h3>Google account</h3>
+        <p>Optional. Sign in to keep your players, lineup and results safe, and open them on another phone.</p>
+        <button className="secondary w-full mt-3" disabled={!ready && navigator.onLine} onClick={cloud.signIn}>
+          <GoogleMark /> Sign in with Google
+        </button>
+      </section>
+    );
+  const [Icon, label, detail] = phases[status.phase] ?? phases.saving;
+  return (
+    <section className="account">
+      <h3>Google account</h3>
+      <p className="email">{user.email}</p>
+      <div className={'sync ' + status.phase} role="status">
+        <Icon aria-hidden="true" />
+        <div>
+          <b>{label}</b>
+          {(status.why ?? detail) && <small>{status.why ?? detail}</small>}
+        </div>
+      </div>
+      {status.phase.startsWith('choose') && (
+        <button
+          className="primary w-full my-3"
+          onClick={() => open(status.phase === 'choose' ? 'session' : 'account')}
+        >
+          Choose
+        </button>
+      )}
+      <div className="row">
+        <button className="link" onClick={cloud.signOut}>
+          Sign out
+        </button>
+        <button
+          className="link danger ml-auto"
+          onClick={() =>
+            confirm(
+              'Delete your cloud data?',
+              'This deletes the copy in your Google account and signs you out. It can’t be undone. Everything stays on this phone.',
+              'Delete cloud data',
+              async () => {
+                try {
+                  await cloud.erase();
+                  close();
+                  message('Cloud data deleted');
+                } catch {
+                  fail('Your cloud data was not deleted. Check your connection and try again.');
+                }
+              },
+            )
+          }
+        >
+          Delete cloud data
+        </button>
+      </div>
+    </section>
+  );
+}
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z" />
+      <path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z" />
+    </svg>
+  );
+}
+/* Two phones changed the current session. They cannot be mixed, so one is kept. */
+function ChooseSession() {
+  const { cloud, close } = useApp(),
+    { local, remote, phase } = cloud.status;
+  if (phase !== 'choose') return <p>This is already sorted out.</p>;
+  const when = (s) =>
+    new Date(s.created).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return (
+    <>
+      <p>
+        The current session is different on this phone and in your account. Choose the one to continue.
+        {local.created === remote.created
+          ? ' Games logged only in the other copy will be lost.'
+          : ' Finished games from the other one go to Saved results.'}
+      </p>
+      {[
+        ['local', 'This phone', local],
+        ['remote', 'Your account', remote],
+      ].map(([keep, title, s]) => (
+        <button
+          className="list"
+          key={keep}
+          onClick={() => {
+            close();
+            cloud.choose(keep);
+          }}
+        >
+          <strong className="mr-auto">
+            {title}
+            <small>
+              {s.games} finished {s.games === 1 ? 'game' : 'games'} · {s.players} players · started {when(s)}
+            </small>
+          </strong>
+          <ChevronRight />
+        </button>
+      ))}
+    </>
+  );
+}
+/* Someone else signed in on this phone before. */
+function ChooseAccount() {
+  const { cloud, close } = useApp();
+  if (cloud.status.phase !== 'choose-account') return <p>This is already sorted out.</p>;
+  const pick = (what) => () => {
+    close();
+    cloud.answer(what);
+  };
+  return (
+    <>
+      <p>This phone has players and results from another Google account. What should happen to them?</p>
+      <button className="list" onClick={pick('add')}>
+        <strong className="mr-auto">
+          Add them to this account
+          <small>Combines this phone’s data with {cloud.user?.email}</small>
+        </strong>
+        <ChevronRight />
+      </button>
+      <button className="list" onClick={pick('replace')}>
+        <strong className="mr-auto">
+          Replace them
+          <small>
+            Clears this phone and shows only the new account’s data.
+            {cloud.status.unsaved && ' Some changes here were never synced and would be lost. Save a backup first.'}
+          </small>
+        </strong>
+        <ChevronRight />
+      </button>
+      <button className="secondary w-full mt-4" onClick={pick('cancel')}>
+        Cancel sign-in
+      </button>
+    </>
+  );
+}
 function Settings() {
   const { d, S, act, theme, setTheme, fail } = useApp();
   const names = [...new Set([...(S ? E.allNames(S) : []), ...d.roster])];
@@ -711,6 +870,7 @@ function Settings() {
   }
   return (
     <>
+      <Account />
       <h3>Appearance</h3>
       <div className="options mb-5">
         {[
@@ -787,6 +947,8 @@ export default function Sheets() {
   const { sheet: q, edit, S, close } = useApp();
   const entries = {
     settings: ['Settings', Settings],
+    session: ['Which session?', ChooseSession],
+    account: ['Different account', ChooseAccount],
     history: ['Saved results', History],
     players: ['Players', Players],
     roster: ['Edit roster', Roster],

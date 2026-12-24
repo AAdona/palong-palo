@@ -39,6 +39,16 @@ Use the header speaker for mute and the gear for volume, appearance and personal
 
 The original storage keys are read once if available on the same origin. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. For another phone, browser or port, use **Saved results → Save backup** and **Import backup**. Protect these files because they contain player names.
 
+### Google account (optional)
+
+Signing in from **Settings** keeps the players, levels, lineup, current session and saved results in a private space for that Google account, and brings them to other phones. The phone's own copy stays the working copy, so everything works signed out and offline. Other phones pick up changes when the app is opened and every 20 seconds while it is on screen. Sound, theme and *My player on this device* stay per device.
+
+- `src/sync.js` combines the phone and the account by comparing both with what they last agreed on, so removed players and cleared results stay removed. If two phones changed the current session, the app asks which one to keep.
+- `src/cloud.js` is the only file that uses Firebase. It is a separate download, for people who sign in or open Settings.
+- `firestore.rules` lets each person reach only their own data. Changing the file does nothing until it is published in the Firebase console.
+- Copy `.env.example` to `.env.local` and fill in the web app settings from the Firebase console. Without them, sign-in is hidden. The host needs the same four values, its address under **Authentication > Settings > Authorized domains**, and the project's `firebaseapp.com` address in `vercel.json`.
+- `npm run test:rules` checks who can open what. It needs Java and the Firebase CLI, and never touches the live database.
+
 The version 1 JSON format preserves the roster, player levels, teams and winners. Older versions of the app ignore the levels. On import, a level already set on this device wins. An imported session with the same ID replaces a saved copy only if it has more recorded games. The full current session, timer and optional points stay in browser storage. Point totals and countdowns are outside the original archive format. Back up before clearing browser data.
 
 ## Change the design or rules

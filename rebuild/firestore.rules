@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// Each signed-in person has one private space: users/{their id}/data/state and .../history.
+// Nobody else can read, list, change or delete it, and nothing else in the database is open.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/data/{part} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      // One version at a time, so a phone that is behind cannot overwrite newer data.
+      function next() {
+        let now = request.resource.data;
+        return now.rev == (resource == null ? 1 : resource.data.rev + 1)
+          && now.rev is int && now.v is int
+          && now.at == request.time
+          && now.data is bytes && now.data.size() <= 900000;
+      }
+      function shape() {
+        let now = request.resource.data;
+        return part == 'state'
+          ? now.keys().hasOnly(['v', 'gen', 'rev', 'hist', 'data', 'at'])
+            && now.gen is string && now.gen.size() <= 40 && now.hist is int
+          : part == 'history' && now.keys().hasOnly(['v', 'rev', 'data', 'at']);
+      }
+      allow read, delete: if owner();
+      allow create, update: if owner() && next() && shape();
+    }
+  }
+}

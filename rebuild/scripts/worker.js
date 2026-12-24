@@ -30,7 +30,12 @@ self.addEventListener('fetch', (event) => {
           return cache.match('index.html');
         }
       }
-      return (await cache.match(req)) || fetch(req);
+      const saved = await cache.match(req);
+      if (saved) return saved;
+      const fresh = await fetch(req);
+      // Files that are not saved up front, such as sign-in, work offline after their first use.
+      if (fresh.ok && new URL(req.url).pathname.startsWith('/assets/')) await cache.put(req, fresh.clone());
+      return fresh;
     }),
   );
 });

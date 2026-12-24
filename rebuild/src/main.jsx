@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor } from 'lucide-react';
 import * as E from '../js/engine';
-import { load, key, nextMatch, toReveal, undoStep, keepUndo, applyUndo } from './model';
+import { load, key, nextMatch, toReveal, undoStep, keepUndo, applyUndo, sheetStands } from './model';
 import { Context, IconButton, Toast } from './ui';
 import { unlock, play, notifyTurn } from './sound';
+import { useCloud } from './useCloud';
 import Setup from './Setup';
 import { Artwork } from './Artwork';
 import Reveal from './Reveal';
@@ -22,7 +23,13 @@ function initial() {
   }
 }
 function App() {
-  const [d, setData] = useState(initial);
+  const [d, setState] = useState(initial);
+  // Syncing can bring in a change between two taps, so actions start from here and not from `d`.
+  const latest = useRef(d);
+  function setData(next) {
+    latest.current = next;
+    setState(next);
+  }
   const [theme, setMode] = useState(document.documentElement.dataset.theme);
   const [sheet, setSheet] = useState(null),
     [toast, setToast] = useState(null),
@@ -104,7 +111,7 @@ function App() {
     if (!step) return;
     clearTimeout(alertTimer.current);
     setReveal(null);
-    setData((now) => applyUndo(now, step));
+    setData(applyUndo(latest.current, step));
     setLastStep(null);
     play('undo', d);
     message('Undone: ' + step.text);
@@ -112,7 +119,8 @@ function App() {
   const confirm = (title, body, label, run) => open('confirm', { title, body, label, run });
   /* Returns whether the change was made. */
   function act(change, text = '', cue = 'tap', keep = false, undo = false) {
-    const a = structuredClone(d);
+    const d = latest.current,
+      a = structuredClone(d);
     try {
       change(a);
     } catch (e) {
@@ -157,6 +165,28 @@ function App() {
     }
     return true;
   }
+  const cloud = useCloud({
+    latest,
+    data: d,
+    message,
+    fail,
+    // A change from another phone. It is not a tap here: no sound, no reveal, and Undo ends if it is out of date.
+    commit(next) {
+      const before = latest.current,
+        step = keepUndo(lastStep, before, next);
+      if (lastStep && !step) {
+        setLastStep(null);
+        setToast((t) => t && { ...t, undo: null });
+      }
+      if (sheet && !sheetStands(sheet, before.S, next.S)) close();
+      setData(next);
+    },
+    ask(kind) {
+      if (document.querySelector('dialog[open]') && sheet?.type !== 'settings')
+        message('Your account needs an answer. Open Settings when you’re ready.');
+      else open(kind === 'account' ? 'account' : 'session');
+    },
+  });
   const edit = (fn, text, cue = 'tap', keep = false) => act((a) => fn(a.S), text, cue, keep, true);
   const ThemeIcon = { system: Monitor, dark: Moon, light: Sun }[theme];
   return (
@@ -178,6 +208,7 @@ function App() {
         toast,
         lastStep,
         undoLast,
+        cloud,
       }}
     >
       <header>
