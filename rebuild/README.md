@@ -21,7 +21,7 @@ npm run build
 npm run preview
 ```
 
-Serve `dist/` at the root of its own origin. On Vercel set the project root to `rebuild`, the build command to `npm run build` and the output directory to `dist`. To replace the original canonical URL before building, run `npm run set-url https://your-domain.example` once. The service worker is enabled in the production build on HTTPS or loopback. Let installation finish on the first online visit, then reopen the app to test offline. The development server skips the service worker.
+Serve `dist/` at the root of its own origin. The live site is built by Vercel from every push to `main`: its Root Directory is set to `rebuild`, and `vercel.json` holds the build settings. The `.vercelignore` file is in the folder above. To replace the original canonical URL before building, run `npm run set-url https://your-domain.example` once. The service worker is enabled in the production build on HTTPS or loopback. Let installation finish on the first online visit, then reopen the app to test offline. The development server skips the service worker.
 
 ## Courtside
 
