@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { animate, useReducedMotion } from 'framer-motion';
 import { motion } from 'framer-motion';
-import { X, Check, Minus, Plus } from 'lucide-react';
+import { X, Check, Minus, Plus, Undo2 } from 'lucide-react';
 
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
@@ -63,6 +63,21 @@ export function Stepper({ value, min, max, change, label }) {
     </div>
   );
 }
+export function Toast() {
+  const { toast } = useApp();
+  return (
+    toast && (
+      <div className="toast">
+        {toast.text}
+        {toast.undo && (
+          <button onClick={toast.undo}>
+            <Undo2 /> Undo
+          </button>
+        )}
+      </div>
+    )
+  );
+}
 export function Dialog({ title, children }) {
   const { close, error } = useApp(),
     dialog = useRef();
@@ -96,6 +111,10 @@ export function Dialog({ title, children }) {
             {error}
           </p>
         )}
+      </div>
+      {/* Sheets that stay open confirm each change here: the page behind them is inert. */}
+      <div className="sheet-toast" role="status">
+        <Toast />
       </div>
     </dialog>
   );

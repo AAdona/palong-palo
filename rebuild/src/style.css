@@ -667,6 +667,22 @@ body:has(dialog[open]) {
   animation: slide 0.2s;
   overflow-wrap: anywhere;
 }
+/* Takes no height, so confirming a change never moves the rows in a sheet. */
+.sheet-toast {
+  position: sticky;
+  bottom: 14px;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.sheet-toast .toast {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+}
 .toast button {
   pointer-events: auto;
   color: var(--bg);
@@ -737,7 +753,7 @@ body:has(dialog[open]) {
 .state.next {
   color: var(--hot);
   background: color-mix(in srgb, var(--hot) 10%, transparent);
-  animation: pulse 2.3s infinite;
+  animation: ready-glow 2.3s infinite;
 }
 .field {
   display: grid;
@@ -982,7 +998,8 @@ nav button {
     scale: 0.6;
   }
 }
-@keyframes pulse {
+/* Not "pulse": Tailwind has one, and it would replace this with a fade. */
+@keyframes ready-glow {
   50% {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--hot) 16%, transparent);
   }
@@ -1615,7 +1632,7 @@ nav button {
   background: var(--lime);
   color: var(--on-lime);
   /* A few beats to draw the eye, then still: no endless repaint while courts wait. */
-  animation: pulse 2.3s 3;
+  animation: ready-glow 2.3s 3;
 }
 @media (hover: hover) {
   .who:hover,
@@ -1662,6 +1679,15 @@ nav button {
   }
   .live-intro h1 {
     font-size: 30px;
+  }
+  /* Room for three buttons: the session clock moves under the title. */
+  .live-intro {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+  }
+  .live-intro .row {
+    grid-area: 1 / 2 / 3;
   }
 }
 

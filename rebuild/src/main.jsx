@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
-import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor, Undo2 } from 'lucide-react';
+import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor } from 'lucide-react';
 import * as E from '../js/engine';
-import { load, key, nextMatch, toReveal } from './model';
-import { Context, IconButton } from './ui';
+import { load, key, nextMatch, toReveal, undoStep, keepUndo, applyUndo } from './model';
+import { Context, IconButton, Toast } from './ui';
 import { unlock, play, notifyTurn } from './sound';
 import Setup from './Setup';
 import { Artwork } from './Artwork';
@@ -28,6 +28,8 @@ function App() {
     [toast, setToast] = useState(null),
     [error, setError] = useState('');
   const [saveError, setSaveError] = useState(false);
+  // The last game action. It outlives its toast: opened sheets and settings do not use it up.
+  const [lastStep, setLastStep] = useState(null);
   const [reveal, setReveal] = useState(null);
   const [launch, setLaunch] = useState(() => {
     try {
@@ -98,16 +100,28 @@ function App() {
       else document.querySelector('h1')?.focus({ preventScroll: true });
     });
   }
+  function undoLast(step = lastStep) {
+    if (!step) return;
+    clearTimeout(alertTimer.current);
+    setReveal(null);
+    setData((now) => applyUndo(now, step));
+    setLastStep(null);
+    play('undo', d);
+    message('Undone: ' + step.text);
+  }
   const confirm = (title, body, label, run) => open('confirm', { title, body, label, run });
+  /* Returns whether the change was made. */
   function act(change, text = '', cue = 'tap', keep = false, undo = false) {
     const a = structuredClone(d);
     try {
       change(a);
     } catch (e) {
       fail(e.message);
-      return;
+      return false;
     }
+    const step = undo ? undoStep(d, a, text) : keepUndo(lastStep, d, a);
     setData(a);
+    setLastStep(step);
     setError('');
     const dialogStays = keep && document.querySelector('dialog[open]');
     if (!keep && document.querySelector('dialog[open]')) close();
@@ -130,19 +144,7 @@ function App() {
       if (a.notify) notifyTurn(body);
       notice = body;
     }
-    if (notice)
-      message(
-        notice,
-        undo
-          ? () => {
-              clearTimeout(alertTimer.current);
-              setReveal(null);
-              setData(d);
-              play('undo', d);
-              message('Change undone');
-            }
-          : null,
-      );
+    if (notice) message(notice, undo ? () => undoLast(step) : null);
     else setToast(null);
     if (!a.sound || cue === 'start') clearTimeout(alertTimer.current);
     if (cue && !(assigned && cue === 'next')) play(cue, a);
@@ -153,12 +155,30 @@ function App() {
       clearTimeout(alertTimer.current);
       alertTimer.current = setTimeout(() => play(assigned ? 'turn' : 'next', a), cue === 'end' ? 560 : 125);
     }
+    return true;
   }
-  const edit = (fn, text, cue = 'tap') => act((a) => fn(a.S), text, cue, false, true);
+  const edit = (fn, text, cue = 'tap', keep = false) => act((a) => fn(a.S), text, cue, keep, true);
   const ThemeIcon = { system: Monitor, dark: Moon, light: Sun }[theme];
   return (
     <Context.Provider
-      value={{ d, S, act, edit, open, close, sheet, error, fail, confirm, message, theme, setTheme }}
+      value={{
+        d,
+        S,
+        act,
+        edit,
+        open,
+        close,
+        sheet,
+        error,
+        fail,
+        confirm,
+        message,
+        theme,
+        setTheme,
+        toast,
+        lastStep,
+        undoLast,
+      }}
     >
       <header>
         <div className="wrap row">
@@ -241,16 +261,7 @@ function App() {
       </p>
       <AnimatePresence>{launch && <Launch done={launched} />}</AnimatePresence>
       <div className="toast-host" role="status">
-        {toast && !sheet && (
-          <div className="toast">
-            {toast.text}
-            {toast.undo && (
-              <button onClick={toast.undo}>
-                <Undo2 /> Undo
-              </button>
-            )}
-          </div>
-        )}
+        {!sheet && <Toast />}
       </div>
     </Context.Provider>
   );

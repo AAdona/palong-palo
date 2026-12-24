@@ -62,7 +62,8 @@ Everything is at the top of `src/style.css`:
 2. **Never wait on an animation.**
    - The reveal closes on any tap and on its own after 2.3 s plus 0.16 s per match (about 3.1 s for a 5-court start).
    - The launch closes on any tap, plays at most once per browser session, and lasts about 1.35 s.
-   - *Undo* cancels a reveal, and the Undo toast sits above it.
+   - *Undo* cancels a reveal, and the Undo toast sits above it. After the toast goes, the Undo button on the live screen still takes back the last game action. Opening a sheet or changing a setting does not use it up.
+   - *Players* and *Courts & session* stay open after each change and confirm it inside the sheet, with Undo.
    - A second tap within 0.7 s of *Start game* is ignored, so a double tap can't open the winner sheet.
 3. **Three reveal modes** (Settings → Match reveal):
    - *Full*, the default.
@@ -116,7 +117,9 @@ Everything is at the top of `src/style.css`:
 - the reveal only ever shows new, unstarted matches, and resuming a session never replays old ones;
 - the ready banner names only unstarted courts.
 
-`npm test`: 63 tests, all passing.
+`tests/undo.test.js` covers Undo, and checks that no animation in `style.css` shares a name with one of Tailwind's, which would silently replace it.
+
+`npm test`: 67 tests, all passing.
 
 ## Screens
 

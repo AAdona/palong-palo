@@ -85,6 +85,12 @@ export default function Setup({ saveError }) {
           <ArrowRight />
         </button>
       )}
+      {S && !S.finished && (
+        <p className="mb-4">
+          This screen sets up your next session. To change the one in progress, resume it and use Players or
+          the court settings.
+        </p>
+      )}
       <div className="setup">
         <section className="panel players">
           <div className="row heading">

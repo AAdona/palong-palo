@@ -101,6 +101,20 @@ export function participation(S) {
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
 }
 
+/* ---------- Undo ---------- */
+/* One step back. It keeps only the parts of the saved data an action changed, so undoing a game
+   action later never reverts a setting changed since. */
+const changed = (a, b) =>
+  Object.keys({ ...a, ...b }).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+export function undoStep(before, after, text) {
+  return { text, fields: Object.fromEntries(changed(before, after).map((k) => [k, before[k]])) };
+}
+/* The step still stands after a later change, unless that change touched the same data. */
+export function keepUndo(step, before, after) {
+  return step && !changed(before, after).some((k) => k in step.fields) ? step : null;
+}
+export const applyUndo = (data, step) => ({ ...data, ...step.fields });
+
 /* ---------- Electric Arena dashboard helpers (pure, no DOM) ---------- */
 const players = (m) => [...m.a, ...m.b];
 /* Where every active player is right now. Each one is counted once. */

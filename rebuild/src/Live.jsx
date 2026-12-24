@@ -15,6 +15,7 @@ import {
   Settings2,
   DoorOpen,
   DoorClosed,
+  Undo2,
 } from 'lucide-react';
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
@@ -553,7 +554,7 @@ function Podium() {
   );
 }
 export default function Live({ turn }) {
-  const { S, d, open, edit, confirm } = useApp();
+  const { S, d, open, edit, confirm, lastStep, undoLast } = useApp();
   const now = useNow(!S.finished);
   if (S.finished) return <Podium />;
   const sm = E.summarize(S),
@@ -570,6 +571,13 @@ export default function Live({ turn }) {
           {clockText(Math.floor((now - S.created) / 1000))}
         </span>
         <div className="row">
+          <IconButton
+            label={lastStep ? 'Undo: ' + lastStep.text : 'Nothing to undo'}
+            disabled={!lastStep}
+            onClick={() => undoLast()}
+          >
+            <Undo2 />
+          </IconButton>
           <IconButton label="Shuffle matches" disabled={!queued} onClick={() => open('shuffle')}>
             <Shuffle />
           </IconButton>

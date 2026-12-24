@@ -28,8 +28,9 @@ function NameForm({ from, late = false }) {
   const { act } = useApp();
   function submit(e) {
     e.preventDefault();
-    const name = E.capName(e.target.elements.player.value);
-    act(
+    const form = e.target,
+      name = E.capName(form.elements.player.value);
+    const done = act(
       (a) => {
         if (!name) throw Error('Enter a name.');
         if (from) return rename(a, from, name);
@@ -45,9 +46,13 @@ function NameForm({ from, late = false }) {
       },
       from ? 'Player renamed' : name + ' added',
       from ? 'tap' : 'join',
-      false,
+      late,
       late,
     );
+    if (done && late) {
+      form.reset();
+      form.elements.player.focus();
+    }
   }
   return (
     <form onSubmit={submit} className="row my-4">
@@ -146,6 +151,10 @@ function Paste() {
 function Players() {
   const { S, open, edit } = useApp(),
     sm = E.summarize(S);
+  // Rows keep their places while the sheet is open. Late arrivals appear first, next to the form.
+  const [opened] = useState(() => E.allNames(S));
+  const names = E.allNames(S);
+  const rows = [...names.filter((n) => !opened.includes(n)), ...opened.filter((n) => names.includes(n))];
   function toggle(n, on) {
     edit(
       (s) => {
@@ -157,6 +166,7 @@ function Players() {
       },
       n + (on ? ' is out for today' : ' is back in'),
       on ? 'leave' : 'join',
+      true,
     );
   }
   return (
@@ -165,7 +175,7 @@ function Players() {
         {sm.n} active · {sm.avgFaced} opponents on average · {sm.oppPct}% faced · {sm.partnerPct}% partnered
       </p>
       <NameForm late />
-      {E.allNames(S).map((n) => {
+      {rows.map((n) => {
         const p = sm.per[n],
           on = S.active.includes(n),
           at = E.locate(S, n);
@@ -384,13 +394,15 @@ function Result({ id }) {
 }
 function Courts() {
   const { S, act, edit, confirm } = useApp(),
-    [values, setValues] = useState(S.courts.map((c) => c.label));
+    [typed, setTyped] = useState([]);
+  // Courts can be added or undone while this is open, so unsaved numbers sit on top of the saved ones.
+  const values = S.courts.map((c, i) => typed[i] ?? c.label);
   return (
     <>
       {!S.finished && (
         <>
           <h3>Court numbers</h3>
-          <Numbers values={values} change={setValues} />
+          <Numbers values={values} change={setTyped} />
           <button
             className="primary my-4"
             onClick={() =>
@@ -416,7 +428,12 @@ function Courts() {
                     label={'Court ' + c.label + ' open'}
                     on={c.open}
                     action={() =>
-                      edit((s) => E.setCourtOpen(s, i + 1, !c.open), 'Court ' + c.label + (c.open ? ' closed' : ' opened'))
+                      edit(
+                        (s) => E.setCourtOpen(s, i + 1, !c.open),
+                        'Court ' + c.label + (c.open ? ' closed' : ' opened'),
+                        'tap',
+                        true,
+                      )
                     }
                   />
                 </div>
@@ -424,7 +441,7 @@ function Courts() {
             </>
           )}
           {S.courts.length < E.MAX_COURTS && (
-            <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join')}>
+            <button className="secondary w-full" onClick={() => edit(E.addCourt, 'Court added', 'join', true)}>
               <Plus /> Add court
             </button>
           )}
