@@ -52,7 +52,7 @@ Everything is at the top of `src/style.css`:
 Every page is exactly one screen: as high as the visible part (`100dvh`, less than `100vh` while a phone shows its address bar), with nothing below the edge. Every page is a `Screen` (`src/ui.jsx`): the header stays at the top, the main action or the tabs stay at the bottom, and the page fills what is between them.
 
 - Only long lists scroll, each in its own `Box`. It fades out at the bottom while there is more. A list that fits is not cut off, so players can fly from one list to another.
-- **Wide screens** show the parts of a page side by side: players and courts, the courts with Resting and Played, the recap in three columns. A screen that is higher than it is wide has Resting and Played under the courts, and the recap in two columns.
+- **Wide screens** show the parts of a page side by side: players and courts, the courts with Resting and Played, the recap in three columns. A screen that is higher than it is wide, or up to 1000 px wide, has Resting and Played under the courts, and the recap in two columns.
 - **Names** are never broken in two: a column that would be too narrow for a word of 12 letters gives up something else first.
 - **Phones** (up to 800 px wide) choose a part with `Tabs`: Players or Courts on setup, and Podium, Standings, Awards or Games on the recap. The live page keeps the courts and Resting in view, and Games is a sheet. A part that is not shown is hidden with the class `off`, never removed.
 - Court rows share the height there is, from 90 px to 190 px each.
@@ -60,7 +60,7 @@ Every page is exactly one screen: as high as the visible part (`100dvh`, less th
 - The middle itself scrolls when even that does not fit: a phone on its side, text at 200%, an open keyboard.
 
 - While someone types, `src/viewport.js` shrinks the app to the part above the on-screen keyboard. It does nothing while the page is zoomed in, so people can still pan.
-- Below 500 px of height (a phone on its side) the header and the bar are slimmer.
+- Below 500 px of height (a phone on its side) the header and the bar are slimmer. That is too low for a whole page, so there the page scrolls.
 - On paper everything prints, not just the visible part.
 
 ## Sheets

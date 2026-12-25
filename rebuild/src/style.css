@@ -2725,7 +2725,10 @@ header .wrap {
 /* A tablet: smaller columns, in which the names still fit. */
 @media (min-width: 801px) and (max-width: 1180px) {
   .aside {
-    flex-basis: 270px;
+    flex-basis: 280px;
+  }
+  .result {
+    gap: 8px;
   }
   .podium {
     gap: 5px;
@@ -2738,8 +2741,10 @@ header .wrap {
     gap: 8px;
   }
 }
-@media (min-width: 801px) and (max-width: 940px), (min-width: 801px) and (max-aspect-ratio: 1/1) {
+/* Too narrow for that, or higher than it is wide: the recap in two columns, and the room under the courts. */
+@media (min-width: 801px) and (max-width: 1000px), (min-width: 801px) and (max-aspect-ratio: 1/1) {
   .recap {
+    min-height: 700px;
     grid-template: auto auto auto auto minmax(0, 1fr) minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
     grid-template-areas: 'title title' 'box box' 'open open' 'top ranks' 'awards ranks' 'awards games';
   }
@@ -2750,9 +2755,6 @@ header .wrap {
     grid-row: auto;
     grid-area: top;
   }
-}
-/* A screen that is higher than it is wide has the room under the courts. */
-@media (min-width: 801px) and (max-aspect-ratio: 1/1) {
   .session {
     flex-direction: column;
     gap: 14px;
@@ -2863,7 +2865,7 @@ header .wrap {
     display: none;
   }
   .podium strong {
-    font-size: 15px;
+    font-size: clamp(13px, 3.9vw, 15px);
   }
   .recap .panel,
   .winners {
@@ -2928,8 +2930,15 @@ header .wrap {
     display: none;
   }
 }
-/* A phone held sideways: the room goes to the middle. */
+/* A phone held sideways: the room goes to the middle. That is still too low for a whole page, so there the
+   page scrolls, and its lists are high enough to use. */
 @media (max-height: 500px) {
+  .setup {
+    min-height: 420px;
+  }
+  .session {
+    min-height: 600px;
+  }
   header .wrap {
     height: 50px;
   }
