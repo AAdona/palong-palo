@@ -5,6 +5,14 @@ import { X, ArrowLeft, Check, Minus, Plus, Undo2 } from 'lucide-react';
 
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
+/* The shuttlecock of the logo, in the colour of the theme. The icon files have their own copy. */
+export function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M4 20 21 3l6 1-15 16zm11 1L31 3l13 1-17 20zm13 6L46 7l-2 14-13 12zM9 24l15 3 4 9-5 5a11 11 0 0 1-16-15z" />
+    </svg>
+  );
+}
 /* One screen of the app: only the middle scrolls, and `bar` stays under it. */
 let shown = false;
 export function Screen({ bar, children }) {

@@ -16,7 +16,7 @@ import {
   sheetStands,
 } from './model';
 import { push, pop, popTo, cut } from './stack';
-import { Context, IconButton, Screen, Toast } from './ui';
+import { Context, IconButton, Mark, Screen, Toast } from './ui';
 import { watchKeyboard } from './viewport';
 import { unlock, play, notifyTurn } from './sound';
 import { useCloud } from './useCloud';
@@ -288,7 +288,7 @@ function App() {
       <header>
         <div className="wrap row">
           <div className="brand">
-            <img src="/mark.svg" alt="" />
+            <Mark />
             PALONG<span>PALO</span>
           </div>
           <button className="history ml-auto" onClick={() => open('history')} aria-label="All-time standings">

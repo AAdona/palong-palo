@@ -1,12 +1,14 @@
+/* A gradient stop in the colours of the dark theme. The light theme has its own in style.css. */
+const Stop = ({ is, color, ...rest }) => <stop {...rest} style={{ stopColor: `var(--${is}, ${color})` }} />;
 // The flight lines and individual feather vanes share one coordinate system.
 export function Artwork() {
   return (
     <svg className="artwork" aria-hidden="true" viewBox="0 0 570 170" fill="none">
       <defs>
         <linearGradient id="trail">
-          <stop stopColor="#baff36" stopOpacity="0" />
-          <stop offset=".72" stopColor="#baff36" />
-          <stop offset="1" stopColor="#d4ff74" stopOpacity=".25" />
+          <Stop is="trail" color="#baff36" stopOpacity="0" />
+          <Stop is="trail" color="#baff36" offset=".72" />
+          <Stop is="trail-tip" color="#d4ff74" offset="1" stopOpacity=".25" />
         </linearGradient>
         <linearGradient id="feather" x2=".5" y2="1">
           <stop stopColor="white" />
@@ -21,13 +23,13 @@ export function Artwork() {
           <stop offset="1" stopColor="#62756c" />
         </radialGradient>
         <linearGradient id="tape" x2=".08" y2="1">
-          <stop stopColor="#80b62b" />
-          <stop offset=".35" stopColor="#e6ff83" />
-          <stop offset=".66" stopColor="#b6f62a" />
-          <stop offset="1" stopColor="#567121" />
+          <Stop is="tape" color="#80b62b" />
+          <Stop is="tape-shine" color="#e6ff83" offset=".35" />
+          <Stop is="tape" color="#b6f62a" offset=".66" />
+          <Stop is="tape-edge" color="#567121" offset="1" />
         </linearGradient>
         <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
-          <circle r="1.25" cx="2" cy="2" fill="#aadd5a" />
+          <circle r="1.25" cx="2" cy="2" style={{ fill: 'var(--dots, #aadd5a)' }} />
         </pattern>
         <radialGradient id="fade">
           <stop stopColor="white" />

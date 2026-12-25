@@ -20,7 +20,7 @@ import {
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
 import { play } from './sound';
-import { useApp, Screen, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
+import { useApp, Screen, Mark, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
 
 function Shuttle() {
   const field = useRef();
@@ -69,7 +69,7 @@ function Shuttle() {
   return (
     <div className="flight" ref={field} aria-hidden="true">
       <i />
-      <img alt="" src="/mark.svg" />
+      <Mark />
     </div>
   );
 }

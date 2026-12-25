@@ -6,10 +6,20 @@
 :root {
   color-scheme: dark;
   /* Electric Arena palette. Lime marks what is live or tappable, cyan marks team B,
-     amber marks a court waiting on the organizer, coral is for errors only. */
+     amber marks a court waiting on the organizer, coral is for errors only.
+     On white, lime glares: the light theme uses court green for all of it. So rules never name lime:
+     --fill is for buttons and what is chosen, --accent for text, icons and focus rings. */
   --lime: #c8ff32;
   --on-lime: #0b0d10;
   --accent: var(--lime);
+  --fill: var(--lime);
+  --on-fill: var(--on-lime);
+  --fill-hover: #d8ff6e;
+  --mark: #bdff39;
+  /* Switches, and the edge of a field to type in. */
+  --thumb: #162009;
+  --off: #626d68;
+  --rim: var(--line);
   --bg: #0b0d10;
   --header: #0e1115;
   --surface: #15191f;
@@ -28,6 +38,12 @@
   --court-line: #c8ff328c;
   --court-next: #1a1712;
   --court-next-line: #ffb54799;
+  /* Names on a court in play: team A, team B, and the player this phone belongs to. */
+  --live-a: var(--text);
+  --live-b: var(--cool);
+  --live-mine: var(--accent);
+  /* The same player, and the shuttle, on the big green court. */
+  --on-court: var(--lime);
   /* Motion: press, micro, layout, screen, signature. */
   --t-press: 100ms;
   --t-micro: 160ms;
@@ -52,17 +68,34 @@
   --muted: #4e5661;
   --line: #d5d8d0;
   --accent: #3b6300;
-  --edge: #9ccb3a;
-  --selected: #f1fadf;
+  --edge: #7b9a52;
+  --selected: #eef3e4;
   --shadow: 0 1px 2px #0b0d100d;
   --cool: #0a6a87;
   --hot: #8a5200;
   --error: #b42318;
   --green: #3b6300;
-  --court: #e3e7dc;
-  --court-line: #3b630066;
+  --court: #2f5200;
+  --court-line: #ffffff85;
   --court-next: #fbf1df;
   --court-next-line: #b86e0080;
+  --fill: #3b6300;
+  --on-fill: #ffffff;
+  --fill-hover: #4a7a00;
+  --mark: #3b6300;
+  --thumb: #ffffff;
+  --off: #868f8a;
+  --rim: #868f8a;
+  --live-a: #ffffff;
+  --live-b: #a9ecff;
+  --live-mine: #dcf7a4;
+  --on-court: #ffffff;
+  --trail: #5f8f14;
+  --trail-tip: #8fae5e;
+  --dots: #a9b98a;
+  --tape-edge: #2b4a00;
+  --tape: #4f8200;
+  --tape-shine: #8fb84a;
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
@@ -75,17 +108,34 @@
     --muted: #4e5661;
     --line: #d5d8d0;
     --accent: #3b6300;
-    --edge: #9ccb3a;
-    --selected: #f1fadf;
+    --edge: #7b9a52;
+    --selected: #eef3e4;
     --shadow: 0 1px 2px #0b0d100d;
     --cool: #0a6a87;
     --hot: #8a5200;
     --error: #b42318;
     --green: #3b6300;
-    --court: #e3e7dc;
-    --court-line: #3b630066;
+    --court: #2f5200;
+    --court-line: #ffffff85;
     --court-next: #fbf1df;
     --court-next-line: #b86e0080;
+    --fill: #3b6300;
+    --on-fill: #ffffff;
+    --fill-hover: #4a7a00;
+    --mark: #3b6300;
+    --thumb: #ffffff;
+    --off: #868f8a;
+    --rim: #868f8a;
+    --live-a: #ffffff;
+    --live-b: #a9ecff;
+    --live-mine: #dcf7a4;
+    --on-court: #ffffff;
+    --trail: #5f8f14;
+    --trail-tip: #8fae5e;
+    --dots: #a9b98a;
+    --tape-edge: #2b4a00;
+    --tape: #4f8200;
+    --tape-shine: #8fb84a;
   }
 }
 body {
@@ -235,7 +285,7 @@ h1,
   gap: 0;
   white-space: nowrap;
 }
-.brand img {
+.brand .mark {
   width: 40px;
   margin-right: 9px;
   transform: rotate(-4deg);
@@ -244,6 +294,9 @@ h1,
 .brand span {
   margin-left: 5px;
   color: var(--accent);
+}
+.mark {
+  fill: var(--mark);
 }
 .icon,
 .history {
@@ -415,9 +468,9 @@ h3 {
   border: 1.5px solid var(--muted);
 }
 .pick[aria-pressed='true'] i {
-  color: var(--on-lime);
-  background: var(--lime);
-  border-color: var(--lime);
+  color: var(--on-fill);
+  background: var(--fill);
+  border-color: var(--fill);
   animation: pop 0.23s;
 }
 .pick i svg {
@@ -468,11 +521,12 @@ h3 {
 .options [aria-pressed='true'],
 .chip[aria-pressed='true'],
 .secondary[aria-pressed='true'] {
-  background: var(--lime);
-  color: var(--on-lime);
-  border-color: var(--lime);
+  background: var(--fill);
+  color: var(--on-fill);
+  border-color: var(--fill);
 }
 .numbers label {
+  border-color: var(--rim);
   display: flex;
   align-items: center;
   padding: 0 14px;
@@ -526,7 +580,7 @@ small {
   content: '';
   width: 46px;
   height: 26px;
-  background: #626d68;
+  background: var(--off);
   border-radius: 50px;
 }
 .toggle span {
@@ -539,11 +593,11 @@ small {
   transition: translate 0.2s;
 }
 .toggle[aria-checked='true']:before {
-  background: var(--lime);
+  background: var(--fill);
 }
 .toggle[aria-checked='true'] span {
   translate: 20px 0;
-  background: #162009;
+  background: var(--thumb);
 }
 /* Side by side where both fit, otherwise the button goes under the numbers. */
 .start-area {
@@ -576,8 +630,8 @@ small {
 }
 .primary {
   width: 100%;
-  background: var(--lime);
-  color: var(--on-lime);
+  background: var(--fill);
+  color: var(--on-fill);
   font-weight: 700;
   border-radius: 13px;
   min-height: 50px;
@@ -618,7 +672,7 @@ input:not([type='range'], [type='checkbox']),
 select,
 textarea {
   background: var(--inner);
-  border: 1px solid var(--line);
+  border: 1px solid var(--rim);
   padding: 12px;
   border-radius: 10px;
   min-height: 46px;
@@ -1041,8 +1095,8 @@ dialog[data-step='back'] .pane {
   color: white;
 }
 .team .mine {
-  color: var(--lime);
-  box-shadow: 0 0 0 2px var(--lime);
+  color: var(--on-court);
+  box-shadow: 0 0 0 2px var(--on-court);
 }
 .team small {
   color: #fff;
@@ -1069,7 +1123,7 @@ dialog[data-step='back'] .pane {
   pointer-events: none;
 }
 .flight i,
-.flight img {
+.flight .mark {
   position: absolute;
   translate: -50% -50%;
 }
@@ -1080,8 +1134,9 @@ dialog[data-step='back'] .pane {
   border-radius: 50%;
   opacity: 0;
 }
-.flight img {
+.flight .mark {
   width: 21px;
+  fill: var(--on-court);
   filter: brightness(1.5);
 }
 .scorer {
@@ -1196,8 +1251,8 @@ nav button {
   border-radius: 18px 18px 0 0;
 }
 .podium > div:first-child {
-  background: var(--lime);
-  color: var(--on-lime);
+  background: var(--fill);
+  color: var(--on-fill);
   padding-top: 30px;
 }
 .podium > div:nth-child(2) {
@@ -1216,7 +1271,7 @@ nav button {
   left: var(--x);
   width: 8px;
   height: 16px;
-  background: var(--lime);
+  background: var(--fill);
   animation: fall 1.45s var(--delay) ease-in forwards;
 }
 .confetti i:nth-child(3n) {
@@ -1254,7 +1309,7 @@ nav button {
 }
 @media (hover: hover) {
   .primary:hover:enabled {
-    background: #d8ff6e;
+    background: var(--fill-hover);
     translate: 0 -2px;
   }
   .pick:hover,
@@ -1344,7 +1399,7 @@ nav button {
   .brand {
     font-size: 26px;
   }
-  .brand img {
+  .brand .mark {
     width: 34px;
   }
   .history span,
@@ -1397,7 +1452,7 @@ nav button {
   .brand {
     font-size: 22px;
   }
-  .brand img {
+  .brand .mark {
     width: 30px;
     margin-right: 6px;
   }
@@ -1529,7 +1584,7 @@ nav button {
   }
 }
 @media (max-width: 370px) {
-  .brand img {
+  .brand .mark {
     display: none;
   }
   .heading .counter {
@@ -1559,7 +1614,7 @@ nav button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flight img {
+  .flight .mark {
     left: 50%;
     top: 10%;
   }
@@ -1771,6 +1826,22 @@ nav button {
   text-decoration: underline 2px;
   text-underline-offset: 3px;
 }
+.live .who {
+  color: var(--live-a);
+}
+.live .who.b {
+  color: var(--live-b);
+}
+.live .who.mine span {
+  color: var(--live-mine);
+}
+/* Inside the name, where the court does not cut it off, and visible on any court. */
+.who:focus-visible {
+  outline-offset: -3px;
+}
+.live .who:focus-visible {
+  outline-color: var(--live-a);
+}
 .mscore {
   position: absolute;
   left: 50%;
@@ -1841,8 +1912,8 @@ nav button {
 }
 .act.go {
   border: 0;
-  background: var(--lime);
-  color: var(--on-lime);
+  background: var(--fill);
+  color: var(--on-fill);
   /* A few beats to draw the eye, then still: no endless repaint while courts wait. */
   animation: ready-glow 2.3s 3;
 }
@@ -2088,7 +2159,7 @@ nav button {
   padding: 8px 12px;
   border-radius: 12px;
   background: #15191f;
-  border: 1px solid #c8ff3266;
+  border: 1px solid color-mix(in srgb, var(--fill) 40%, transparent);
   color: #f5f7fa;
   pointer-events: none;
   box-shadow: 0 12px 30px #0006;
@@ -2131,8 +2202,8 @@ nav button {
 }
 .avatar.on,
 .pick[aria-pressed='true'] .avatar {
-  background: var(--lime);
-  color: var(--on-lime);
+  background: var(--fill);
+  color: var(--on-fill);
   border-color: transparent;
 }
 .panel {
@@ -2312,7 +2383,7 @@ nav button {
   flex-shrink: 1;
   overflow: hidden;
 }
-.brand img {
+.brand .mark {
   flex: none;
 }
 /* Keep the setup title legible where it runs over the shuttle artwork. */
@@ -2333,7 +2404,7 @@ header .wrap {
   .brand span {
     display: none;
   }
-  .brand img {
+  .brand .mark {
     display: block;
     margin-right: 0;
   }
