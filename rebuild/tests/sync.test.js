@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
 import * as M from '../src/model.js';
-import { everyone, whyNot, combine, rename, claim, currentName } from '../src/names.js';
+import { whyNot, combine, rename, claim, currentName } from '../src/names.js';
 import { createSync, pack, unpack } from '../src/sync.js';
 
-const { load, key, newGame, setLevel, archiveCurrent, defaults, undoStep, keepUndo, applyUndo, sheetStands } = M;
+const { load, key, newGame, setLevel, archiveCurrent, defaults, undoStep, keepUndo, applyUndo, sheetStands, everyone } = M;
 
 /* A pretend cloud with the same promises as the real one: transactions, whole documents, one space per user. */
 function fakeCloud() {

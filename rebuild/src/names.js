@@ -5,16 +5,13 @@
    may still have the old name in games it has not synced yet. See src/sync.js. */
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
-import { same, saveLevels, sides } from './model.js';
+import { everyone, same, saveLevels, sides } from './model.js';
 
 const low = (n) => n.toLowerCase();
 const playersOf = (m) => [...m.a, ...m.b];
 const namesIn = (records) => records.flatMap((s) => s.matches.flatMap(playersOf));
 const together = (m, a, b) => playersOf(m).includes(a) && playersOf(m).includes(b);
 
-export const everyone = ({ roster, S, history = [] }) => [
-  ...new Set([...roster, ...(S ? E.allNames(S) : []), ...namesIn(history)]),
-];
 /* Wins and losses so far. With more names, all of them added up. */
 export function tally(d, ...names) {
   const { players } = Archive.computeStats(Archive.allSessions(d.history, d.S));
@@ -30,6 +27,13 @@ function against(S, a, b) {
   if (games.some((m) => together(m, a, b))) return 'game';
   const live = games.filter((m) => !m.done).flatMap(playersOf);
   return live.includes(a) && live.includes(b) ? 'court' : '';
+}
+/* Everyone who was in a game with this player, so cannot be the same person. */
+export function met(d, name) {
+  const games = Archive.allSessions(d.history, d.S)
+    .flatMap((s) => s.matches)
+    .concat(d.S?.matches.filter((m) => m.started) ?? []);
+  return new Set(games.map(playersOf).filter((all) => all.includes(name)).flat());
 }
 /* Why these two cannot be combined, or nothing. */
 export function whyNot(d, from, to) {

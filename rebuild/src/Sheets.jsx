@@ -18,6 +18,7 @@ import {
   CloudOff,
   CloudAlert,
   RefreshCw,
+  Combine,
 } from 'lucide-react';
 
 import * as E from '../js/engine';
@@ -26,12 +27,14 @@ import { useApp, Dialog, IconButton, Avatar, Toggle, LevelBars, levelNames } fro
 import {
   archiveCurrent,
   courtLabels,
+  everyone,
   same,
   participation,
   sides,
   setLevel,
   dropLevel,
 } from './model';
+import { tally, met, whyNot, combine, rename, claim, currentName } from './names';
 import { Numbers } from './Setup';
 import { Standings, Court } from './Live';
 import { play } from './sound';
@@ -69,12 +72,14 @@ function LevelSelect({ name }) {
 }
 /* Adds players one after another, or with `from`, renames one. */
 function NameForm({ from, late = false }) {
-  const { act } = useApp(),
+  const { d, act, open } = useApp(),
     [level, pickLevel] = useState('');
   function submit(e) {
     e.preventDefault();
     const form = e.target,
       name = E.capName(form.elements.player.value);
+    const taken = from && everyone(d).find((n) => n !== from && same(n, name));
+    if (taken) return open('merge', { name: from, other: taken });
     const done = act(
       (a) => {
         if (!name) throw Error('Enter a name.');
@@ -84,6 +89,7 @@ function NameForm({ from, late = false }) {
         const n = known || name;
         if (!late && a.picked.includes(n)) throw Error(n + ' is already selected.');
         if (!a.roster.includes(n)) a.roster = [...a.roster, n];
+        claim(a, n);
         // Before joining: a late player can be put in a match straight away.
         if (level) setLevel(a, n, level);
         if (late) {
@@ -130,7 +136,102 @@ function NameForm({ from, late = false }) {
           ))}
         </div>
       )}
+      {from && (
+        <button type="button" className="list mt-4" onClick={() => open('combine', { name: from })}>
+          <Combine />
+          <div className="mr-auto">
+            Combine with…<small>For one person with two names. Their results are added together.</small>
+          </div>
+          <ChevronRight />
+        </button>
+      )}
     </form>
+  );
+}
+/* Who else this could be. People who were in a game together cannot be one person, so they come last. */
+function CombineWith({ name }) {
+  const { d, S, open } = useApp(),
+    others = everyone(d).filter((n) => n !== name),
+    known = met(d, name);
+  const stats = new Map(Archive.computeStats(Archive.allSessions(d.history, S)).players.map((p) => [p.name, p]));
+  const rows = (list) =>
+    list.map((n) => (
+      <button key={n} className="list" onClick={() => open('merge', { name, other: n })}>
+        <Avatar name={n} />
+        <strong className="mr-auto">
+          {n}
+          <small>
+            {stats.get(n)?.w ?? 0}W {stats.get(n)?.l ?? 0}L
+          </small>
+        </strong>
+        <ChevronRight />
+      </button>
+    ));
+  const could = others.filter((n) => !known.has(n)),
+    cannot = others.filter((n) => known.has(n));
+  return (
+    <>
+      <p>Which other name is also {name}?</p>
+      {rows(could)}
+      {cannot.length > 0 && (
+        <>
+          <h3 className="mt-5">Was in a game with {name}</h3>
+          <p>So these are different people.</p>
+          {rows(cannot)}
+        </>
+      )}
+    </>
+  );
+}
+/* `other` is the name that was chosen or typed, so that one stays unless the user picks differently. */
+function CombinePlayers({ name, other }) {
+  const { d, S, act, back } = useApp(),
+    [stays, setStays] = useState(other);
+  const goes = stays === other ? name : other,
+    why = whyNot(d, goes, stays),
+    record = ({ w, l }) => w + 'W ' + l + 'L';
+  if (why)
+    return (
+      <>
+        <p>{why}</p>
+        <button className="secondary w-full mt-5" onClick={() => back()}>
+          Back
+        </button>
+      </>
+    );
+  return (
+    <>
+      <p>Which name stays?</p>
+      {[other, name].map((n) => (
+        <button
+          key={n}
+          className="secondary w-full mt-3"
+          aria-pressed={n === stays}
+          onClick={() => setStays(n)}
+        >
+          {n === stays && <Check />}
+          {n} · {record(tally(d, n))}
+        </button>
+      ))}
+      <p className="mt-5">
+        <b>
+          {stays} will have {record(tally(d, name, other))}.
+        </b>{' '}
+        Every game {goes} played moves to {stays}, also in past sessions, and {goes} leaves the list.
+        {S && E.locate(S, name) && E.locate(S, other) && ' Both are in a match right now, so a waiting match will change.'}
+      </p>
+      <div className="row mt-5">
+        <button className="secondary" onClick={() => back()}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          onClick={() => act((a) => combine(a, goes, stays), goes + ' is now ' + stays, 'join', 'roster', true)}
+        >
+          Combine
+        </button>
+      </div>
+    </>
   );
 }
 function Roster() {
@@ -180,10 +281,11 @@ function Roster() {
   );
 }
 function Paste() {
-  const { act } = useApp();
+  const { d, act } = useApp();
   const [raw, setRaw] = useState(''),
     [replace, setReplace] = useState(true);
-  const names = E.parseNames(raw);
+  // A list from last week can still have a name that was combined into another since.
+  const names = [...new Set(E.parseNames(raw).map((n) => currentName(d, n)))];
   return (
     <>
       <p>Paste a numbered chat list, one name per line, or comma-separated names.</p>
@@ -1004,6 +1106,8 @@ const all = {
   paste: ['Paste a list', Paste],
   add: ['Add player', NameForm],
   rename: ['Rename player', ({ name }) => <NameForm from={name} />],
+  combine: [({ name }) => 'Combine ' + name + ' with…', CombineWith],
+  merge: ['Combine players', CombinePlayers],
   courts: ['Courts & session', Courts],
   court: [({ slot }, S) => 'Court ' + E.courtLabel(S, slot), ({ slot }) => <Court slot={slot} detail />],
   stats: ['Game stats', Stats],

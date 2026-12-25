@@ -5,6 +5,14 @@ export const key = 'palong-palo.electric.v1';
 export const defaults = ['Gelay', 'Adi', 'Bajeng', 'Gelo', 'Deyb', 'Sarah', 'Peton', 'Eula', 'Yuyi', 'JJ'];
 export const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 export const sides = ['a', 'b'];
+/* Every name on the roster, in the current session or in the saved results. */
+export const everyone = ({ roster, S, history = [] }) => [
+  ...new Set([
+    ...roster,
+    ...(S ? E.allNames(S) : []),
+    ...history.flatMap((s) => s.matches.flatMap((m) => [...m.a, ...m.b])),
+  ]),
+];
 export function load(storage) {
   const initial = {
     roster: defaults,
@@ -125,8 +133,10 @@ export const screenOf = ({ view, S }) => (view === 'setup' ? 'setup' : (S.finish
 const IN_SESSION = ['players', 'courts', 'court', 'stats', 'details', 'result', 'fix', 'swap', 'standings', 'shuffle'];
 /* Whether the player, match or court a sheet is about is still there. Asked after every change, because
    drawing a sheet about something that is gone would blank the whole app. */
-export function sheetExists({ type, id, slot, name }, { S, roster }) {
-  if (!IN_SESSION.includes(type)) return !name || roster.includes(name);
+export function sheetExists({ type, id, slot, name, other }, d) {
+  const { S, roster } = d;
+  if (!IN_SESSION.includes(type))
+    return (!name || roster.includes(name)) && (!other || everyone(d).includes(other));
   if (!S || (slot && !S.courts[slot - 1]) || (id && !E.findMatch(S, id))) return false;
   return !name || E.allNames(S).includes(name);
 }

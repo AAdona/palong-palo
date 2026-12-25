@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
-import { load, newGame, setLevel, undoStep, applyUndo } from '../src/model.js';
-import { everyone, tally, whyNot, combine, rename, claim, currentName } from '../src/names.js';
+import { load, newGame, setLevel, undoStep, applyUndo, everyone, sheetExists } from '../src/model.js';
+import { tally, met, whyNot, combine, rename, claim, currentName } from '../src/names.js';
 
 const DAY = Date.UTC(2026, 11, 14, 11);
 const OTHERS = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay'];
@@ -88,6 +88,24 @@ test('two players from the same game are never combined, and nothing changes', (
   const date = new Date(DAY + 1e8).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   assert.throws(() => combine(d, 'Gelai', 'Gelay'), (e) => e.message.includes('same game') && e.message.includes(date));
   assert.deepEqual(d, before);
+});
+test('who was in a game together, in saved results and on court', () => {
+  const d = start();
+  assert.deepEqual([...met(d, 'Gelai')].sort(), ['Ana', 'Ben', 'Cy', 'Gelai']);
+  d.cfg.courts = 1;
+  newGame(d);
+  assert.ok(!met(d, 'Gelai').has('Dee'), 'a match that has not started can still be changed');
+  const m = d.S.matches[0];
+  [m.a, m.b] = [['Gelai', 'Dee'], ['Ana', 'Ben']];
+  E.startMatch(d.S, m.id);
+  assert.ok(met(d, 'Gelai').has('Dee'));
+});
+test('the sheet for combining closes when one of the two names is gone', () => {
+  const d = start({ roster: ['Gelai', 'Ana'] }),
+    sheet = { type: 'merge', name: 'Gelai', other: 'Gelay' };
+  assert.ok(sheetExists(sheet, d), 'a name that is only in saved results counts');
+  assert.ok(!sheetExists(sheet, { ...d, roster: ['Ana'] }));
+  assert.ok(!sheetExists(sheet, { ...d, history: [] }));
 });
 test('in the current session, a game counts once it has started', () => {
   const d = start({ roster: ['Gelay', 'Gelai', 'Ana', 'Ben', 'Cy'], picked: ['Gelay', 'Gelai', 'Ana', 'Ben'], history: [] });
