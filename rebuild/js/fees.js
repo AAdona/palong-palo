@@ -2,7 +2,8 @@
    and extended courts are shared by everyone. What is collected beyond the costs is the sobra. */
 export const DEFAULTS = { court: 190, price: 116, used: 0, ext: 0, extRate: 400, charge: 300 };
 export const LIMITS = { court: 100000, price: 100000, used: 500, ext: 5, extRate: 100000, charge: 100000 };
-const COUNTS = ['used', 'ext'];
+/* What was used in a session. The others are prices, which stay. */
+export const COUNTS = ['used', 'ext'];
 const round = (n) => Math.round(n * 100) / 100;
 
 /* An amount as people type it: 1,200 is a thousand, 12,5 is twelve and a half, and nothing is 0.
@@ -15,13 +16,22 @@ export function amount(typed, max = Infinity) {
   else if (/^\d*,\d{1,2}$/.test(t)) t = t.replace(',', '.');
   return t === '' || /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.min(round(Number(t)), max) : null;
 }
-/* Saved fees, whatever state they are in. Anything unusable becomes the standard price. */
+/* Changes one of them, and notes when: of two phones the last one counts. Always later than what this phone
+   has seen, so that a phone whose clock is ahead cannot hold on to its price. */
+export function set(fees, key, value) {
+  fees[key] = value;
+  fees.at[key] = Math.max(Date.now(), (fees.at[key] ?? 0) + 1);
+}
+/* Saved fees, whatever state they are in. Anything unusable becomes the standard price, which was never set. */
 export function clean(raw) {
-  const out = {};
+  const out = { at: {} };
   for (const [k, standard] of Object.entries(DEFAULTS)) {
-    const n = raw?.[k];
-    out[k] = Number.isFinite(n) && n >= 0 ? Math.min(round(n), LIMITS[k]) : standard;
+    const n = raw?.[k],
+      at = raw?.at?.[k],
+      usable = Number.isFinite(n) && n >= 0;
+    out[k] = usable ? Math.min(round(n), LIMITS[k]) : standard;
     if (COUNTS.includes(k)) out[k] = Math.floor(out[k]);
+    if (usable && Number.isFinite(at) && at > 0) out.at[k] = at;
   }
   return out;
 }

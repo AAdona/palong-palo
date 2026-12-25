@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { amount, compute, LIMITS } from '../js/fees';
+import { amount, compute, set, LIMITS } from '../js/fees';
 import { whoPays } from './model';
 import { useApp, Stepper, selectAll } from './ui';
 
@@ -27,7 +27,7 @@ export default function Fees() {
   const { players, left, courts } = whoPays(d),
     r = compute(fees, players, courts),
     wrong = Object.values(typed).find((text) => amount(text) === null);
-  const save = (key, value, cue) => act((a) => (a.fees[key] = value), '', cue);
+  const save = (key, value, cue) => act((a) => set(a.fees, key, value), '', cue);
   const done = (key) => setTyped(({ [key]: _, ...others }) => others);
   function type(key, text) {
     const value = amount(text, LIMITS[key]);

@@ -114,15 +114,21 @@ function mergeSession(b, l, r, keep) {
   const [S, spare] = keep === 'local' ? [l, r] : [r, l];
   return { S, spare: other ? spare : null };
 }
-/* Prices are combined one by one. What was used belongs to a session, so it comes from the phone whose
-   session is kept. The app before there were fees leaves them out, which says nothing about the prices. */
-function mergeFees(b, l, r, S) {
-  const was = b.fees ?? Fees.DEFAULTS;
-  const [mine, theirs] = [l, r].map((x) => x.fees ?? (x.S?.id === b.S?.id ? was : { ...was, used: 0, ext: 0 }));
-  const fees = Object.fromEntries(Object.keys(was).map((k) => [k, pick(was[k], mine[k], theirs[k])]));
-  if (l.S?.id === r.S?.id) return fees;
-  const { used, ext } = S?.id === l.S?.id ? mine : theirs;
-  return { ...fees, used, ext };
+/* Of each price the last one that was set counts. Not compared with what they last agreed on: the app before
+   there were fees leaves them out of the account, and then a phone that has not seen the last price yet would
+   bring back the one before. What was used belongs to a session: it comes from the phone whose session is kept. */
+function mergeFees(l, r, S) {
+  const fees = { at: {} };
+  for (const k of Object.keys(Fees.DEFAULTS)) {
+    const mine =
+      l.S?.id !== r.S?.id && Fees.COUNTS.includes(k)
+        ? S?.id === l.S?.id
+        : (l.fees.at[k] ?? 0) > (r.fees.at[k] ?? 0);
+    const from = mine ? l.fees : r.fees;
+    fees[k] = from[k];
+    if (from.at[k]) fees.at[k] = from.at[k];
+  }
+  return fees;
 }
 function mergeState(b, l, r, keep) {
   // The app before names could be combined leaves `aliases` out, which says nothing about them.
@@ -152,7 +158,7 @@ function mergeState(b, l, r, keep) {
     cfg: pick(b.cfg, l.cfg, r.cfg),
     S: S && !eq(S.levels ?? {}, levels) ? { ...S, levels } : S,
     aliases,
-    fees: mergeFees(b, l, r, S),
+    fees: mergeFees(l, r, S),
   };
   if (S) onePlaceEach(state.S);
   return { state, spare };
@@ -217,7 +223,6 @@ async function reconcile(tx, d, keep, sending) {
     const saved = await unpack(doc.data);
     remote = stateOf(load({ getItem: (k) => (k === key ? JSON.stringify(saved) : null) }));
     if (!saved.aliases) remote.aliases = null;
-    if (!saved.fees) remote.fees = null;
     const merged = mergeState(base ? JSON.parse(base.state) : startingPoint(d), local, remote, keep);
     if (merged.ask) throw problem('ask', merged.ask);
     ({ state, spare } = merged);

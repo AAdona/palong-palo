@@ -161,7 +161,7 @@ Sheets are a stack (`src/stack.js`). An action never closes the sheet it was mad
 
 `tests/names.test.js` and `tests/sync.test.js` cover combining players, also with a phone that was offline. `tests/fees.test.js` covers the sums, who pays, and prices from the original app. `tests/stack.test.js` covers the sheets and `tests/theme.test.js` the colours.
 
-`npm test`: 175 tests, all passing.
+`npm test`: 178 tests, all passing.
 
 ## Screens
 

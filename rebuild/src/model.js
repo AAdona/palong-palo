@@ -14,12 +14,12 @@ export const everyone = ({ roster, S, history = [] }) => [
     ...history.flatMap((s) => s.matches.flatMap((m) => [...m.a, ...m.b])),
   ]),
 ];
-/* The prices of the original app are in its own data, or came along into this one. What was used then is not
-   for this session. Damaged data there must not keep this app from opening. */
+/* The prices of the original app are in its own data, or came along into this one. They were set long ago.
+   What was used then is not for this session. Damaged data there must not keep this app from opening. */
 function oldPrices(data, storage) {
   try {
-    const fee = data.fee ?? JSON.parse(storage.getItem('monday-doubles.v1'))?.fee;
-    return { ...fee, used: 0, ext: 0 };
+    const { used, ext, ...prices } = data.fee ?? JSON.parse(storage.getItem('monday-doubles.v1')).fee;
+    return { ...prices, at: Object.fromEntries(Object.keys(prices).map((k) => [k, 1])) };
   } catch {
     return null;
   }
@@ -90,7 +90,7 @@ export function newGame(d) {
   d.S.minutes = d.cfg.minutes;
   d.view = 'schedule';
   // Prices stay. What was used belonged to the last session.
-  d.fees = { ...d.fees, used: 0, ext: 0 };
+  for (const k of Fees.COUNTS) Fees.set(d.fees, k, 0);
 }
 /* Who the fees are for. In a session that is everyone in it, and everyone who played and has left. Someone
    marked out before their first game never came. On the setup screen it is who is picked. */

@@ -36,8 +36,10 @@ test('bad input falls back to defaults and no players does not divide by zero', 
   assert.equal(c.used, 2);
   assert.equal(c.ext, 0);
   assert.equal(Fees.compute({}, 0, 2).breakEven, 0);
-  for (const raw of [null, undefined, 7, 'text', [], { court: null, used: NaN, charge: Infinity, more: 1 }])
-    assert.deepEqual(Fees.clean(raw), Fees.DEFAULTS);
+  for (const raw of [null, undefined, 7, 'text', [], { court: null, used: NaN, charge: Infinity, at: 'x', more: 1 }])
+    assert.deepEqual(Fees.clean(raw), { ...Fees.DEFAULTS, at: {} });
+  const at = { court: 5, price: 'x', used: -1, charge: Infinity, more: 7 };
+  assert.deepEqual(Fees.clean({ court: 200, at }).at, { court: 5 }, 'when it was set');
 });
 test('centavos add up without rounding errors', () => {
   const r = Fees.compute({ court: 0.1, price: 0.2, used: 1, charge: 0.1 }, 3, 1);
@@ -109,45 +111,49 @@ test('two names that turn out to be one person pay once', () => {
 });
 
 /* ---------- saving ---------- */
+const amounts = ({ fees }) => Object.fromEntries(Object.keys(Fees.DEFAULTS).map((k) => [k, fees[k]]));
 const stored = (values) => ({ getItem: (k) => (k in values ? values[k] : null) });
 const saved = (d) => stored({ [key]: JSON.stringify(d) });
 test('fees are read from the saved data, and start with the standard prices', () => {
   const mine = { court: 200, price: 120, used: 4, ext: 1, extRate: 450, charge: 320 },
     d = load({ getItem: () => null });
-  assert.deepEqual(d.fees, Fees.DEFAULTS);
-  assert.deepEqual(load(saved({ ...d, fees: mine })).fees, mine);
+  assert.deepEqual(amounts(d), Fees.DEFAULTS);
+  for (const [k, v] of Object.entries(mine)) Fees.set(d.fees, k, v);
+  assert.deepEqual(amounts(load(saved(d))), mine);
+  assert.deepEqual(load(saved(d)).fees, d.fees, 'with when it was set');
 });
 test('prices from the original app come along, but not what was used then', () => {
   const old = { court: 200, price: 120, used: 4, ext: 1, extRate: 450, charge: 320 },
     prices = { ...old, used: 0, ext: 0 },
     left = { 'monday-doubles.v1': JSON.stringify({ fee: old }) },
     { fees: _, ...before } = load({ getItem: () => null });
-  assert.deepEqual(load(stored(left)).fees, prices, 'the first start after the original app');
-  assert.deepEqual(load(saved({ ...before, fee: old })).fees, prices, 'taken along by this app before it had fees');
-  assert.deepEqual(load(stored({ ...left, [key]: JSON.stringify(before) })).fees, prices, 'only in the data of the original');
-  assert.deepEqual(load(saved(before)).fees, Fees.DEFAULTS, 'nowhere');
+  assert.deepEqual(amounts(load(stored(left))), prices, 'the first start after the original app');
+  assert.deepEqual(amounts(load(saved({ ...before, fee: old }))), prices, 'taken along by this app before it had fees');
+  assert.deepEqual(amounts(load(stored({ ...left, [key]: JSON.stringify(before) }))), prices, 'only in the data of the original');
+  assert.deepEqual(amounts(load(saved(before))), Fees.DEFAULTS, 'nowhere');
   const set = { ...before, fee: old, fees: Fees.DEFAULTS };
-  assert.deepEqual(load(stored({ ...left, [key]: JSON.stringify(set) })).fees, Fees.DEFAULTS, 'what is set here goes first');
+  assert.deepEqual(amounts(load(stored({ ...left, [key]: JSON.stringify(set) }))), Fees.DEFAULTS, 'what is set here goes first');
 });
 test('damaged fees never stop the app from opening', () => {
   const d = load({ getItem: () => null }),
     { fees: _, ...before } = d;
   for (const bad of [null, 5, 'x', [], { court: {}, used: -3 }]) {
-    assert.deepEqual(load(saved({ ...d, fees: bad })).fees, Fees.DEFAULTS);
-    assert.deepEqual(load(saved({ ...before, fee: bad })).fees, Fees.DEFAULTS);
+    assert.deepEqual(amounts(load(saved({ ...d, fees: bad }))), Fees.DEFAULTS);
+    assert.deepEqual(amounts(load(saved({ ...before, fee: bad }))), Fees.DEFAULTS);
   }
   for (const old of ['{broken', 'null', '7', '[]', '{"fee":"x"}'])
-    assert.deepEqual(load(stored({ 'monday-doubles.v1': old, [key]: JSON.stringify(before) })).fees, Fees.DEFAULTS, old);
+    assert.deepEqual(amounts(load(stored({ 'monday-doubles.v1': old, [key]: JSON.stringify(before) }))), Fees.DEFAULTS, old);
 });
 test('a new session starts with nothing used, at the same prices', () => {
   const d = session();
-  d.fees = { court: 200, price: 120, used: 9, ext: 1, extRate: 450, charge: 320 };
+  for (const [k, v] of Object.entries({ court: 200, price: 120, used: 9, ext: 1, extRate: 450, charge: 320 }))
+    Fees.set(d.fees, k, v);
   play(d, 1);
   E.finishSession(d.S);
   d.view = 'setup';
   assert.equal(d.fees.used, 9, 'the last session can still be looked at');
   newGame(d);
-  assert.deepEqual(d.fees, { court: 200, price: 120, used: 0, ext: 0, extRate: 450, charge: 320 });
+  assert.deepEqual(amounts(d), { court: 200, price: 120, used: 0, ext: 0, extRate: 450, charge: 320 });
 });
 test('counting a shuttlecock leaves the undo of the last game alone', () => {
   const before = session(),
@@ -155,7 +161,7 @@ test('counting a shuttlecock leaves the undo of the last game alone', () => {
   E.startMatch(after.S, E.pendingOn(after.S, 1).id);
   const step = undoStep(before, after, 'Court 1 started'),
     counted = structuredClone(after);
-  counted.fees.used++;
+  Fees.set(counted.fees, 'used', 1);
   assert.equal(keepUndo(step, after, counted), step);
   const back = applyUndo(counted, step);
   assert.deepEqual([back.S, back.fees.used], [before.S, 1]);
