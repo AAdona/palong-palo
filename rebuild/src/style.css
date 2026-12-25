@@ -472,7 +472,7 @@ h3 {
 }
 /* With few players the tiles use the room, up to a point. */
 .picks {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
   grid-auto-rows: minmax(max-content, 74px);
   align-content: start;
 }
@@ -514,26 +514,6 @@ h3 {
   font-weight: 700;
   border-radius: 50%;
   font-size: 15px;
-}
-.pick i {
-  display: grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  flex: none;
-  margin-left: auto;
-  border-radius: 6px;
-  border: 1.5px solid var(--muted);
-}
-.pick[aria-pressed='true'] i {
-  color: var(--on-fill);
-  background: var(--fill);
-  border-color: var(--fill);
-  animation: pop 0.23s;
-}
-.pick i svg {
-  width: 15px;
-  stroke-width: 3.4;
 }
 .secondary,
 .primary,
@@ -595,10 +575,12 @@ h3 {
   font-size: 14px;
   color: var(--muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 .numbers label input {
   padding: 0;
   width: 2.3em;
+  min-width: 1.5em;
   text-align: right;
   font-weight: 700;
   border: none;
@@ -1064,9 +1046,6 @@ dialog[data-step='back'] .pane {
     height: 12px;
     margin-left: auto;
   }
-  .pick .bars + i {
-    margin-left: 0;
-  }
 }
 @media (max-width: 370px) {
   .options.words {
@@ -1410,7 +1389,7 @@ nav button {
   max-height: 380px;
 }
 .podium > div {
-  padding: 16px 8px 10px;
+  padding: 16px 4px 10px;
   flex: 1;
   max-width: 220px;
   min-height: 76%;
@@ -1661,11 +1640,6 @@ nav button {
     padding: 8px;
     gap: 7px;
     font-size: 15px;
-  }
-  .pick i {
-    width: 17px;
-    height: 17px;
-    border-radius: 5px;
   }
   .avatar {
     width: 29px;
@@ -2388,9 +2362,6 @@ nav button {
     height: 24px;
     font-size: 13px;
   }
-  .pick i {
-    display: none;
-  }
   .pick > span:last-of-type {
     min-width: 0;
     overflow: hidden;
@@ -2517,7 +2488,8 @@ nav button {
 .boxscore > div:first-child dd {
   color: var(--accent);
 }
-.panel .list > :last-child:not(:only-child) {
+.panel .list > :last-child:not(:only-child),
+.list > b:first-child {
   flex: none;
   white-space: nowrap;
 }
@@ -2727,7 +2699,11 @@ header .wrap {
     display: none;
   }
   .numbers:has(> :nth-child(5)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+  /* The names matter more than their first letter. */
+  .recap .ranks .avatar {
+    display: none;
   }
   .boxscore > div:nth-child(n) {
     grid-column: auto;
@@ -2744,6 +2720,35 @@ header .wrap {
   .rest progress,
   .podium svg {
     display: none;
+  }
+}
+/* A tablet: smaller columns, in which the names still fit. */
+@media (min-width: 801px) and (max-width: 1180px) {
+  .aside {
+    flex-basis: 270px;
+  }
+  .podium {
+    gap: 5px;
+  }
+  .podium strong,
+  .recap .ranks strong {
+    font-size: 14px;
+  }
+  .recap .ranks .list {
+    gap: 8px;
+  }
+}
+@media (min-width: 801px) and (max-width: 940px), (min-width: 801px) and (max-aspect-ratio: 1/1) {
+  .recap {
+    grid-template: auto auto auto auto minmax(0, 1fr) minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'title title' 'box box' 'open open' 'top ranks' 'awards ranks' 'awards games';
+  }
+  .recap:has(.rows) {
+    grid-template-areas: 'title title' 'box box' 'open open' 'top ranks' 'games ranks' 'games ranks';
+  }
+  .recap:has(.rows) .winners {
+    grid-row: auto;
+    grid-area: top;
   }
 }
 /* A screen that is higher than it is wide has the room under the courts. */
@@ -2859,9 +2864,6 @@ header .wrap {
   }
   .podium strong {
     font-size: 15px;
-  }
-  .podium > div {
-    padding-inline: 4px;
   }
   .recap .panel,
   .winners {

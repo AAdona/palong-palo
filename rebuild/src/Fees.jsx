@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { amount, compute, set, LIMITS } from '../js/fees';
 import { whoPays } from './model';
-import { useApp, Stepper, replaceable } from './ui';
+import { useApp, count, Stepper, replaceable } from './ui';
 
 export const peso = (n) =>
   '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 
 /* One line of the sums: what it is for, how many times what price, and what that comes to. */
 function Line({ what, n, each, total }) {

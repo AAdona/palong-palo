@@ -144,6 +144,7 @@ export function Toggle({ on, label, action }) {
     </button>
   );
 }
+export const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 /* For a field with a number in it: typing replaces the number, because it is selected when the field is
    entered. Safari then still puts the cursor where the finger or the mouse was, so it is selected again once
    the tap is over, unless something was typed by then. In a field that was entered already, a tap places the
@@ -286,7 +287,6 @@ export function RosterPick({ name, level, selected, action }) {
         {level && <span className="sr-only">, {levelNames[level]}</span>}
       </span>
       {level && <LevelBars level={level} />}
-      <i>{selected && <Check size={14} strokeWidth={3.4} />}</i>
     </motion.button>
   );
 }

@@ -21,7 +21,20 @@ import {
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
 import { play } from './sound';
-import { useApp, Screen, Box, Tabs, Mark, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
+import {
+  useApp,
+  count,
+  Screen,
+  Box,
+  Tabs,
+  Mark,
+  Avatar,
+  Stepper,
+  Confetti,
+  IconButton,
+  CourtIcon,
+  CountUp,
+} from './ui';
 
 function Shuttle() {
   const field = useRef();
@@ -468,15 +481,15 @@ function Podium() {
     now = useNow(slots.length > 0);
   const off = (part) => (part === tab ? '' : ' off');
   const awards = [
-    ['Best duo', a.duo?.names.join(' + '), a.duo?.w + ' wins'],
-    ['Hot streak', a.streak?.who.map((x) => x.name).join(', '), a.streak?.value + ' wins'],
-    ['Never sat still', a.workhorse?.who.map((x) => x.name).join(', '), a.workhorse?.value + ' games'],
-    ['Social butterfly', a.butterfly?.who.map((x) => x.name).join(', '), a.butterfly?.value + ' partners'],
-    ['Biggest rivalry', a.rivalry?.names.join(' vs '), a.rivalry?.g + ' games'],
+    ['Best duo', a.duo?.names.join(' + '), count(a.duo?.w, 'win')],
+    ['Hot streak', a.streak?.who.map((x) => x.name).join(', '), count(a.streak?.value, 'win')],
+    ['Never sat still', a.workhorse?.who.map((x) => x.name).join(', '), count(a.workhorse?.value, 'game')],
+    ['Social butterfly', a.butterfly?.who.map((x) => x.name).join(', '), count(a.butterfly?.value, 'partner')],
+    ['Biggest rivalry', a.rivalry?.names.join(' vs '), count(a.rivalry?.g, 'game')],
   ];
   const totals = [
-    w.games + ' games',
-    w.players + ' players',
+    count(w.games, 'game'),
+    count(w.players, 'player'),
     w.minutes && w.minutes + ' min',
     w.pairMet + '/' + w.pairTotal + ' pairs',
     w.oppPct + '% opponents',
