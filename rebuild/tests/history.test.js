@@ -49,20 +49,12 @@ test('an old session without an id gets one', () => {
   assert.ok(r.id && S.id === r.id && S.created);
 });
 
-test('export then import gives the same sessions and importing twice adds nothing', () => {
-  const S = played();
-  const out = A.buildExport([rec('old1')], S, ['Ana', 'Ben']);
-  const text = JSON.stringify(out);
-  const res = A.parseExport(text);
-  assert.ok(!res.error);
-  assert.equal(res.sessions.length, 2);
-  assert.deepEqual(res.roster, ['Ana', 'Ben']);
-  const first = A.mergeSessions([], res.sessions);
+test('merging the same sessions twice adds nothing', () => {
+  const list = [rec('old1'), A.compactSession(played())];
+  const first = A.mergeSessions([], list);
   assert.equal(first.added, 2);
-  const second = A.mergeSessions(first.list, res.sessions);
-  assert.equal(second.added, 0);
-  assert.equal(second.skipped, 2);
-  assert.equal(second.list.length, 2);
+  const second = A.mergeSessions(first.list, list);
+  assert.deepEqual([second.added, second.skipped, second.list.length], [0, 2, 2]);
 });
 
 test('a later save of the same session replaces the earlier one', () => {
@@ -83,22 +75,12 @@ test('the session in progress is counted once, even if an older copy is saved', 
   assert.equal(list.length, 1);
 });
 
-test('bad files are rejected with a message', () => {
-  assert.ok(A.parseExport('not json').error);
-  assert.ok(A.parseExport('{"app":"other","sessions":[]}').error);
-  assert.ok(A.parseExport('{"app":"palong-palo","version":99,"sessions":[]}').error);
-  assert.ok(A.parseExport(JSON.stringify([1, 2])).error);
-});
-
-test('unusable records are dropped and counted, good ones are kept', () => {
+test('unusable records are dropped, good ones are kept', () => {
   const good = rec('g1');
   const dupPlayers = { id: 'bad1', created: 1, matches: [{ a: ['Ana', 'Ana'], b: ['Cy', 'Dee'], w: 'a' }] };
   const noWinner = { id: 'bad2', created: 1, matches: [{ a: ['Ana', 'Ben'], b: ['Cy', 'Dee'], w: 'x' }] };
-  const res = A.parseExport(
-    JSON.stringify({ app: 'palong-palo', version: 1, sessions: [good, dupPlayers, noWinner, null, 'x'] }),
-  );
-  assert.equal(res.sessions.length, 1);
-  assert.equal(res.skipped, 4);
+  assert.deepEqual(A.cleanList([good, dupPlayers, noWinner, null, 'x']), [good]);
+  assert.deepEqual(A.cleanList('not a list'), []);
 });
 
 test('odd names cannot break the stats', () => {

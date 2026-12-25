@@ -1,16 +1,10 @@
-/* ---------- saved results, backups and all-time stats ----------
+/* ---------- saved results and all-time stats ----------
    No DOM code here. A saved session is a small record of its logged results:
    { id, created, matches: [{ r, c, a: [x, y], b: [x, y], w: 'a' | 'b' }] }
    Names are the identity, the same as in the schedule engine. */
-import { isLevel } from './engine.js';
-
 const Archive = (() => {
-  const APP = 'palong-palo';
-  const VERSION = 1;
   const MAX_SESSIONS = 2000;
   const MAX_MATCHES = 300;
-  const MAX_ROSTER = 200;
-  const MAX_FILE = 5000000;
 
   const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const cleanName = (n) => {
@@ -20,7 +14,7 @@ const Archive = (() => {
   };
   const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-  /* Turns one stored or imported record into a clean copy, or null if it is not usable. */
+  /* Turns one stored record into a clean copy, or null if it is not usable. */
   function validateRecord(x) {
     if (!x || typeof x !== 'object') return null;
     const id = typeof x.id === 'string' && x.id.length > 0 && x.id.length <= 64 ? x.id : null;
@@ -70,8 +64,8 @@ const Archive = (() => {
     return out.sort((x, y) => x.created - y.created);
   }
 
-  /* Merges imported records into the saved ones. A session already saved is skipped,
-     unless the imported copy has more logged matches (a later save of the same night). */
+  /* Merges records from another phone into the saved ones. A session already saved is skipped,
+     unless the other copy has more logged matches (a later save of the same night). */
   function mergeSessions(existing, incoming) {
     let list = existing.slice(),
       added = 0,
@@ -96,54 +90,6 @@ const Archive = (() => {
     const list = cur ? history.filter((x) => x.id !== cur.id) : history.slice();
     if (cur) list.push(cur);
     return list;
-  }
-
-  /* `levels` was added later. Older versions of the app ignore it, so the version stays the same. */
-  function buildExport(history, S, roster, levels) {
-    return {
-      app: APP,
-      version: VERSION,
-      exportedAt: new Date().toISOString(),
-      roster: roster.slice(),
-      levels: pickLevels(levels, roster),
-      sessions: allSessions(history, S),
-    };
-  }
-
-  /* The valid levels of these players only. */
-  function pickLevels(levels, names) {
-    const has = (n) => levels && Object.hasOwn(levels, n) && isLevel(levels[n]);
-    return Object.fromEntries(names.filter(has).map((n) => [n, levels[n]]));
-  }
-
-  /* Reads backup text. Returns { sessions, roster, levels, skipped } or { error }. */
-  function parseExport(text) {
-    if (typeof text !== 'string' || text.length > MAX_FILE) return { error: 'That file is too big to be a backup.' };
-    let d;
-    try {
-      d = JSON.parse(text);
-    } catch (e) {
-      return { error: 'That file is not a valid backup.' };
-    }
-    if (!d || d.app !== APP || !Array.isArray(d.sessions)) return { error: 'That is not a Palong Palo backup.' };
-    if (typeof d.version !== 'number' || d.version > VERSION)
-      return { error: 'That backup is from a newer version of the app.' };
-    const sessions = cleanList(d.sessions);
-    const seen = new Set();
-    const roster = [];
-    (Array.isArray(d.roster) ? d.roster.slice(0, MAX_ROSTER) : []).forEach((n) => {
-      const c = cleanName(n);
-      if (c && !seen.has(c.toLowerCase())) {
-        seen.add(c.toLowerCase());
-        roster.push(c);
-      }
-    });
-    return {
-      sessions,
-      roster,
-      levels: pickLevels(d.levels, roster),
-      skipped: Math.min(d.sessions.length, MAX_SESSIONS) - sessions.length,
-    };
   }
 
   /* Renaming A to B would put B twice in a match if A and B ever played the same match. */
@@ -220,8 +166,6 @@ const Archive = (() => {
     upsert,
     mergeSessions,
     allSessions,
-    buildExport,
-    parseExport,
     renameConflict,
     renameInRecords,
     computeStats,

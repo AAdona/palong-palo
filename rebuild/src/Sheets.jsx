@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Download,
-  Upload,
   Pencil,
   Trash2,
   Check,
@@ -30,6 +28,8 @@ import {
   everyone,
   same,
   participation,
+  ranking,
+  RANKED_AFTER,
   sides,
   setLevel,
   dropLevel,
@@ -707,108 +707,69 @@ function Stats() {
         </div>
       ))}
       <button className="secondary mt-4" onClick={() => open('history')}>
-        All-time results
+        All-time standings
       </button>
     </>
   );
 }
-function History() {
-  const { d, S, act, fail, confirm, message, close } = useApp(),
-    file = useRef();
-  const data = Archive.computeStats(Archive.allSessions(d.history, S));
-  const rows = data.players.filter((p) => p.games >= 5);
-  rows.forEach((p, i) => {
-    const prev = rows[i - 1];
-    p.place = prev && prev.w === p.w && prev.l === p.l ? prev.place : i + 1;
-  });
-  function backup() {
-    const records = Archive.buildExport(d.history, S, d.roster, d.levels);
-    const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
-    const link = document.createElement('a');
-    link.download = 'palong-palo-' + new Date().toISOString().slice(0, 10) + '.json';
-    link.href = URL.createObjectURL(blob);
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    close();
-    message('Backup prepared');
-  }
-  async function restore(e) {
-    const selected = e.target.files?.[0];
-    if (!selected) return;
-    e.target.value = '';
-    try {
-      if (selected.size > 5000000) return fail('This backup is too large.');
-      const imported = Archive.parseExport(await selected.text());
-      if (imported.error) return fail(imported.error);
-      const merged = Archive.mergeSessions(d.history, imported.sessions);
-      act(
-        (a) => {
-          a.history = merged.list;
-          for (const n of imported.roster) {
-            const known = a.roster.find((x) => same(x, n));
-            if (!known) {
-              a.roster = [...a.roster, n];
-              a.picked = [...a.picked, n];
-            }
-            // A level already set on this device wins.
-            if (imported.levels[n] && !a.levels[known ?? n]) setLevel(a, known ?? n, imported.levels[n]);
-          }
-        },
-        merged.added +
-          ' added · ' +
-          merged.updated +
-          ' updated · ' +
-          (merged.skipped + imported.skipped) +
-          ' skipped',
-        'join',
-      );
-    } catch {
-      fail('Unable to read backup.');
-    }
-  }
+function AllTime() {
+  const { d, S, act, confirm, cloud } = useApp(),
+    data = Archive.computeStats(Archive.allSessions(d.history, S)),
+    { rows, waiting } = ranking(data.players),
+    { bestDuo: duo } = data;
+  if (!data.matches) return <p>No results yet. Pick a winner after a game and it counts here.</p>;
+  const gone = cloud.user
+    ? 'this phone, your Google account and your other phones'
+    : 'this phone' + (d.cloud ? ', and from your Google account when you sign in again' : '');
   return (
     <>
-      <p>
-        {data.sessions} sessions · {data.matches} games · {data.players.length} players
-      </p>
-      {data.bestDuo && (
-        <h3 className="my-3">
-          Best duo · {data.bestDuo.names.join(' + ')} · {data.bestDuo.w}/{data.bestDuo.g} wins
+      {rows.length > 0 && <Standings rows={rows} />}
+      {waiting.length > 0 && (
+        <>
+          <h3 className={rows.length ? 'mt-5' : ''}>Not ranked yet</h3>
+          <p>Players get a place after {RANKED_AFTER} games.</p>
+          {waiting.map((p) => (
+            <div className="list" key={p.name}>
+              <Avatar name={p.name} />
+              <strong className="mr-auto">{p.name}</strong>
+              <span>
+                {p.w}W · {p.l}L
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+      {duo && (
+        <h3 className="mt-5">
+          Best duo · {duo.names.join(' + ')} · {duo.w}/{duo.g} wins
         </h3>
       )}
-      <div className="row my-5">
-        <button className="secondary" onClick={backup}>
-          <Download /> Save backup
-        </button>
-        <button className="secondary" onClick={() => file.current.click()}>
-          <Upload /> Import backup
-        </button>
-      </div>
-      <input ref={file} hidden type="file" accept=".json,application/json" onChange={restore} />
-      <h3>All-time standings</h3>
-      <p className="mb-3">Ranked after 5 recorded games. {data.players.length - rows.length} unranked.</p>
-      {rows.length > 0 && <Standings rows={rows} />}
+      <p className={duo ? '' : 'mt-5'}>
+        {data.sessions} sessions · {data.matches} games · {data.players.length} players
+      </p>
       {!!d.history.length && (
         <button
           className="link danger mt-5"
           onClick={() =>
             confirm(
-              'Clear saved results?',
-              'All archived sessions will be deleted. Your current session will stay. Save a backup first.',
-              'Clear saved results',
+              'Clear past results?',
+              'Results from past sessions will be deleted from ' +
+                gone +
+                '. This can’t be undone. The current session stays.',
+              'Clear past results',
               () =>
                 act(
                   (a) => {
                     a.history = [];
                   },
-                  'Saved results cleared',
+                  'Past results cleared',
                   'leave',
                   'back',
                 ),
             )
           }
         >
-          Clear saved results
+          Clear past results
         </button>
       )}
     </>
@@ -909,7 +870,7 @@ function ChooseSession() {
         The current session is different on this phone and in your account. Choose the one to continue.
         {local.created === remote.created
           ? ' Games logged only in the other copy will be lost.'
-          : ' Finished games from the other one go to Saved results.'}
+          : ' Finished games from the other one stay in the all-time standings.'}
       </p>
       {[
         ['local', 'This phone', local],
@@ -958,7 +919,7 @@ function ChooseAccount() {
           Replace them
           <small>
             Clears this phone and shows only the new account’s data.
-            {cloud.status.unsaved && ' Some changes here were never synced and would be lost. Save a backup first.'}
+            {cloud.status.unsaved && ' Some changes here were never synced and would be lost for good.'}
           </small>
         </strong>
         <ChevronRight />
@@ -1100,7 +1061,7 @@ const all = {
   settings: ['Settings', Settings],
   session: ['Which session?', ChooseSession],
   account: ['Different account', ChooseAccount],
-  history: ['Saved results', History],
+  history: ['All-time standings', AllTime],
   players: ['Players', Players],
   roster: ['Edit roster', Roster],
   paste: ['Paste a list', Paste],
@@ -1115,7 +1076,7 @@ const all = {
   result: ['Winner', Result],
   fix: ['Correct players', Fix],
   swap: [({ name }) => name, Swap],
-  standings: ['Standings', () => <Standings rows={E.wrapUp(useApp().S).rows} />],
+  standings: ['This session', () => <Standings rows={E.wrapUp(useApp().S).rows} />],
   confirm: [({ title }) => title, Confirm],
   shuffle: ['Shuffle matches', ShuffleMatches],
 };

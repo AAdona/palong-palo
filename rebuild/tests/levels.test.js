@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import Archive from '../js/history.js';
 import { load, key, newGame, setLevel, dropLevel, undoStep, applyUndo } from '../src/model.js';
 import { rename } from '../src/names.js';
 
@@ -209,14 +208,4 @@ test('levels survive a reload, and older or damaged saves still load', () => {
   assert.deepEqual(read({ roster: ['Amy'], levels: 'x' }).levels, {});
   const old = read({ roster: ['Amy'], picked: ['Amy'], cfg: { courts: 3, labels: ['1', '2', '3', '4', '5'], minutes: 0 } });
   assert.deepEqual([old.cfg.match, old.cfg.courts], ['even', 3], 'a save from before levels gets the default');
-});
-test('a backup carries levels in a file older versions can still read', () => {
-  const file = Archive.buildExport([], null, ['Amy', 'Bo'], { Amy: 'newbie', Gone: 'beginner' });
-  assert.equal(file.version, 1);
-  assert.deepEqual(file.levels, { Amy: 'newbie' }, 'only players on the roster');
-  assert.deepEqual(Archive.parseExport(JSON.stringify(file)).levels, { Amy: 'newbie' });
-  const old = { ...file };
-  delete old.levels;
-  assert.deepEqual(Archive.parseExport(JSON.stringify(old)).levels, {});
-  assert.deepEqual(Archive.parseExport(JSON.stringify({ ...file, levels: { Amy: 'pro', constructor: 'newbie' } })).levels, {});
 });

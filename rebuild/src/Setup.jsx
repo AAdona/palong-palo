@@ -65,7 +65,7 @@ export default function Setup({ saveError }) {
     S
       ? confirm(
           'Start a new session?',
-          'This replaces the current schedule. Logged winners stay in saved results.',
+          'This replaces the current schedule. Logged winners stay in the standings.',
           'Start new session',
           generate,
         )

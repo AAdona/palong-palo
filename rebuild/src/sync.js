@@ -256,7 +256,8 @@ const LATER = ['unavailable', 'deadline-exceeded', 'aborted', 'cancelled', 'auth
 const WHY = {
   newer: 'This account was saved by a newer version of the app. Update the app to sync.',
   incomplete: 'The cloud copy looks incomplete. Nothing was changed on this phone.',
-  'too-big': 'There are too many saved results to sync. Save a backup, then clear old results.',
+  'too-big':
+    'There are too many saved results to sync. They are still safe on this phone. To sync again, clear the results in Standings.',
   'permission-denied': 'Google did not allow this. Sign out, then sign in again.',
   unauthenticated: 'Your sign-in has expired. Sign out, then sign in again.',
   'resource-exhausted': 'The free daily limit was reached. Syncing starts again tomorrow.',

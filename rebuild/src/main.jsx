@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
-import { Settings, History, Volume2, VolumeX, Sun, Moon, Monitor } from 'lucide-react';
+import { Settings, Medal, Volume2, VolumeX, Sun, Moon, Monitor } from 'lucide-react';
 import * as E from '../js/engine';
 import {
   load,
@@ -290,9 +290,9 @@ function App() {
             <img src="/mark.svg" alt="" />
             PALONG<span>PALO</span>
           </div>
-          <button className="history ml-auto" onClick={() => open('history')} aria-label="Saved results">
-            <History />
-            <span>Saved results</span>
+          <button className="history ml-auto" onClick={() => open('history')} aria-label="All-time standings">
+            <Medal />
+            <span>Standings</span>
           </button>
           <div className="divider" />
           <IconButton
@@ -327,7 +327,7 @@ function App() {
       >
         {(d.readError || saveError) && (
           <p role="alert" className="error">
-            Device storage unavailable. Changes won’t be saved. Export your results before leaving.
+            This device can’t save changes. Keep the app open until you’ve written down your results.
           </p>
         )}
         {setup ? (

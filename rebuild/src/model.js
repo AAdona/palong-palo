@@ -65,7 +65,7 @@ export function load(storage) {
 export function archiveCurrent(d) {
   const rec = Archive.compactSession(d.S);
   if (!rec && d.S?.matches.some((m) => m.done && m.winner))
-    throw Error('Unable to save this session in the backup format. The schedule has been kept.');
+    throw Error('Unable to save this session’s results. The schedule has been kept.');
   if (rec) d.history = Archive.upsert(d.history, rec);
 }
 export function newGame(d) {
@@ -124,6 +124,16 @@ export function participation(S) {
     .sort((a, b) => b.total - a.total || b.done - a.done || a.name.localeCompare(b.name));
   const base = rows.some((r) => !r.late) ? rows.filter((r) => !r.late) : rows;
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
+}
+/* All-time places, from Archive.computeStats. Players with fewer games wait below the table. */
+export const RANKED_AFTER = 5;
+export function ranking(players) {
+  const rows = players.filter((p) => p.games >= RANKED_AFTER).map((p) => ({ ...p }));
+  rows.forEach((p, i) => {
+    const prev = rows[i - 1];
+    p.place = prev && prev.w === p.w && prev.l === p.l ? prev.place : i + 1;
+  });
+  return { rows, waiting: players.filter((p) => p.games < RANKED_AFTER) };
 }
 
 /* ---------- which screen, and which sheets still make sense on it ---------- */

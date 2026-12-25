@@ -10,6 +10,7 @@ import {
   courtLabels,
   nextMatch,
   participation,
+  ranking,
 } from '../src/model.js';
 import { rename } from '../src/names.js';
 
@@ -62,4 +63,11 @@ test('session archive, local player and rename follow the same identity', () => 
   assert.equal(d.me, 'Example');
   assert.ok(d.S.active.includes('Example'));
   assert.equal(d.history[0].matches[0].a[0], 'Example');
+});
+test('all-time places need five games, and the others wait below with their record', () => {
+  const p = (name, w, l) => ({ name, w, l, games: w + l });
+  const { rows, waiting } = ranking([p('Ana', 6, 1), p('Ben', 4, 2), p('Cy', 4, 2), p('Dee', 4, 0), p('Eli', 2, 3), p('Fay', 0, 1)]);
+  assert.deepEqual(rows.map((x) => [x.place, x.name]), [[1, 'Ana'], [2, 'Ben'], [2, 'Cy'], [4, 'Eli']]);
+  assert.deepEqual(waiting.map((x) => [x.name, x.w, x.l]), [['Dee', 4, 0], ['Fay', 0, 1]]);
+  assert.deepEqual(ranking([]), { rows: [], waiting: [] });
 });
