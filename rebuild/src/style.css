@@ -91,7 +91,62 @@
 body {
   background: var(--bg);
   color: var(--text);
-  min-height: 100dvh;
+}
+/* The app is one frame, as tall as the visible screen, and the page itself never scrolls: the header and
+   the bar stay put and the middle scrolls. --top and --high are set while a keyboard covers part of the
+   screen (viewport.js), --bar is the height of the bar (Screen in ui.jsx). */
+html {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#app {
+  position: fixed;
+  inset: var(--top, 0px) 0 auto;
+  height: var(--high, 100dvh);
+  display: flex;
+  flex-direction: column;
+  /* It only scrolls when the header, the bar and a little of the middle do not fit: a keyboard on a phone
+     that is held sideways, or very large text. */
+  overflow: hidden auto;
+  overscroll-behavior: none;
+}
+main {
+  flex: 1 1 0;
+  min-height: calc(var(--bar, 0px) + 120px);
+  display: flex;
+  flex-direction: column;
+}
+header,
+.bar {
+  flex: none;
+  overflow: hidden;
+  background: var(--header);
+}
+.scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden auto;
+  scroll-padding-block: 16px;
+}
+.scroll > .wrap {
+  padding-bottom: 28px;
+}
+/* In line with each other where scrollbars take up room, and clear of a notch. */
+header,
+.scroll,
+.bar {
+  scrollbar-gutter: stable;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+header {
+  padding-top: env(safe-area-inset-top);
+}
+.bar {
+  border-top: 1px solid var(--line);
+}
+.bar > .wrap {
+  padding-block: 8px max(10px, env(safe-area-inset-bottom));
 }
 button,
 input,
@@ -146,7 +201,6 @@ svg {
   margin-inline: auto;
 }
 header {
-  background: var(--header);
   border-bottom: 1px solid var(--line);
 }
 .row,
@@ -208,9 +262,6 @@ h1,
   height: 24px;
   border-left: 1px solid var(--line);
   margin-inline: 8px;
-}
-main {
-  padding-bottom: 48px;
 }
 .intro,
 .live-intro {
@@ -394,7 +445,7 @@ h3 {
   flex-direction: column;
   align-self: stretch;
 }
-@media (min-width: 801px) {
+@media (min-width: 801px) and (min-height: 720px) {
   .setup:has(.pick:nth-child(13)) .settings {
     align-self: start;
     position: sticky;
@@ -494,15 +545,18 @@ small {
   translate: 20px 0;
   background: #162009;
 }
+/* Side by side where both fit, otherwise the button goes under the numbers. */
 .start-area {
-  margin-top: auto;
-  padding-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 24px;
 }
 .summary {
+  flex: 1 1 200px;
   justify-content: center;
   gap: 0;
   color: var(--muted);
-  margin-bottom: 18px;
   font-size: 15px;
 }
 .summary span {
@@ -530,9 +584,11 @@ small {
   font-size: 16px;
 }
 .start-area .primary {
-  min-height: 59px;
-  font-size: 19px;
-  gap: 14px;
+  flex: 1.4 1 220px;
+  max-width: 460px;
+  min-height: 52px;
+  font-size: 17px;
+  gap: 12px;
 }
 .primary svg {
   stroke-width: 2.4;
@@ -582,12 +638,16 @@ input[type='checkbox'] {
 }
 dialog {
   position: fixed;
+  /* The part of the screen that a keyboard leaves free. */
+  inset: var(--top, 0px) 0 calc(100% - var(--top, 0px) - var(--high, 100dvh));
   margin: auto;
   padding: 0;
   color: var(--text);
-  max-height: 90dvh;
+  max-height: calc(var(--high, 100dvh) * 0.9);
   width: min(500px, 94vw);
   overflow: hidden auto;
+  /* What the keyboard focus lands on stays clear of the sticky title. */
+  scroll-padding-block: 76px 16px;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
@@ -596,9 +656,6 @@ dialog[open] {
 }
 dialog::backdrop {
   background: #0b0d10c7;
-}
-body:has(dialog[open]) {
-  overflow: hidden;
 }
 .sheet {
   --pad: 22px;
@@ -1088,8 +1145,16 @@ progress::-webkit-progress-value {
   background: var(--accent);
 }
 nav {
-  margin-top: 20px;
   gap: 10px;
+}
+/* Equal widths, until large text needs more for a word: then that button grows, or goes to a second line. */
+nav,
+.bar .row {
+  flex-wrap: wrap;
+}
+nav button,
+.bar .secondary {
+  min-width: min-content;
 }
 nav button {
   background: var(--surface);
@@ -1303,52 +1368,12 @@ nav button {
   .settings {
     padding-bottom: 24px;
   }
-  html {
-    scroll-padding-bottom: 130px;
-  }
-  .start-area {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--header);
-    border-top: 1px solid var(--line);
-    padding: 10px 4% max(14px, env(safe-area-inset-bottom));
-    z-index: 2;
-    box-shadow: 0 -4px 26px #0001;
-  }
-  .start-area > * {
-    max-width: 620px;
-    margin-inline: auto;
-    display: flex;
-  }
-  .start-area .primary {
-    min-height: 51px;
-    font-size: 17px;
-  }
-  .summary {
-    margin-bottom: 9px;
-    font-size: 14px;
-  }
-  main {
-    padding-bottom: calc(146px + env(safe-area-inset-bottom));
-  }
   .toast-host {
     top: auto;
-    bottom: calc(80px + env(safe-area-inset-bottom));
-  }
-  body:has(.start-area) .toast-host {
-    bottom: calc(124px + env(safe-area-inset-bottom));
+    bottom: calc(100% - var(--top, 0px) - var(--high, 100dvh) + var(--bar, 0px) + 14px);
   }
   nav {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 8px 4% max(8px, env(safe-area-inset-bottom));
-    background: var(--header);
-    z-index: 2;
-    border-top: 1px solid var(--line);
+    gap: 4px;
   }
   nav button {
     flex-direction: column;
@@ -1450,6 +1475,9 @@ nav button {
     font-size: 14px;
     padding: 9px;
     gap: 6px;
+  }
+  .bar .secondary {
+    font-size: 13px;
   }
   .secondary .lucide {
     width: 17px;
@@ -1556,6 +1584,7 @@ nav button {
   min-height: 0;
   padding: 14px 0 10px;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .live-intro h1 {
   font-size: 36px;
@@ -1866,11 +1895,12 @@ nav button {
   /* Room for three buttons: the session clock moves under the title. */
   .live-intro {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 2px 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 6px;
   }
   .live-intro .row {
     grid-area: 1 / 2 / 3;
+    gap: 2px;
   }
 }
 
@@ -2164,6 +2194,9 @@ nav button {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.panel h2 {
+  flex-wrap: wrap;
+}
 .bench-key {
   font-size: 12px;
   font-weight: 500;
@@ -2303,5 +2336,54 @@ header .wrap {
   .brand img {
     display: block;
     margin-right: 0;
+  }
+}
+
+/* A phone held sideways: the room goes to the middle. */
+@media (max-height: 500px) {
+  header .wrap {
+    height: 50px;
+  }
+  .intro {
+    min-height: 78px;
+  }
+  .intro h1,
+  .live-intro h1 {
+    font-size: 32px;
+  }
+  .intro p {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .artwork {
+    top: 0;
+    height: 78px;
+  }
+  .live-intro {
+    padding: 6px 0;
+  }
+  .bar > .wrap {
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  }
+  .start-area .primary {
+    min-height: 46px;
+  }
+  nav button {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 46px;
+  }
+}
+
+/* On paper there is no screen to fill. */
+@media print {
+  html,
+  #app,
+  .scroll {
+    overflow: visible;
+  }
+  #app {
+    position: static;
+    height: auto;
   }
 }

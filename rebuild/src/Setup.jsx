@@ -10,7 +10,8 @@ import {
   Play,
   CircleCheck,
 } from 'lucide-react';
-import { useApp, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
+import { useApp, Screen, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
+import { Artwork } from './Artwork';
 import { courtLabels, newGame, pickedFirst } from './model';
 
 export function Numbers({ values, change }) {
@@ -78,8 +79,8 @@ function useOrder({ roster, picked }) {
   // Someone who was just added or removed is right at once, only the place comes later.
   return [list, [...shown.filter((n) => roster.includes(n)), ...want.filter((n) => !shown.includes(n))]];
 }
-export default function Setup({ saveError }) {
-  const { d, act, open, confirm } = useApp();
+export default function Setup() {
+  const { d, act, open, confirm, saveError } = useApp();
   const { roster, picked, cfg, S } = d;
   const [labels, setLabels] = useState(cfg.labels);
   const [list, players] = useOrder(d);
@@ -117,7 +118,40 @@ export default function Setup({ saveError }) {
         )
       : generate();
   return (
-    <>
+    <Screen
+      bar={
+        <div className="start-area">
+          <div className="summary">
+            <span>
+              <CourtIcon />
+              <b>{used * 4}</b> on court
+            </span>
+            <span>
+              <Armchair />
+              <b>{n - used * 4}</b> resting
+            </span>
+          </div>
+          <button className="primary" onClick={start} disabled={n < 4}>
+            {n < 4 ? (
+              'Select at least 4 players'
+            ) : (
+              <>
+                Start session <ArrowRight />
+              </>
+            )}
+          </button>
+        </div>
+      }
+    >
+      <div className="intro">
+        <div>
+          <h1 tabIndex={-1}>
+            Session setup<span>.</span>
+          </h1>
+          <p>Pick your players and set up the courts.</p>
+        </div>
+        <Artwork />
+      </div>
       {S && (
         <button
           className="resume row mb-4"
@@ -266,27 +300,6 @@ export default function Setup({ saveError }) {
               action={() => setCfg({ minutes: cfg.minutes ? 0 : 15 })}
             />
           </div>
-          <div className="start-area">
-            <div className="summary">
-              <span>
-                <CourtIcon />
-                <b>{used * 4}</b> on court
-              </span>
-              <span>
-                <Armchair />
-                <b>{n - used * 4}</b> resting
-              </span>
-            </div>
-            <button className="primary" onClick={start} disabled={n < 4}>
-              {n < 4 ? (
-                'Select at least 4 players'
-              ) : (
-                <>
-                  Start session <ArrowRight />
-                </>
-              )}
-            </button>
-          </div>
         </section>
       </div>
       {!saveError && !d.readError && (
@@ -294,6 +307,6 @@ export default function Setup({ saveError }) {
           <CircleCheck size={15} /> Changes saved on this device
         </p>
       )}
-    </>
+    </Screen>
   );
 }

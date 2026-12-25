@@ -16,11 +16,11 @@ import {
   sheetStands,
 } from './model';
 import { push, pop, popTo, cut } from './stack';
-import { Context, IconButton, Toast } from './ui';
+import { Context, IconButton, Screen, Toast } from './ui';
+import { watchKeyboard } from './viewport';
 import { unlock, play, notifyTurn } from './sound';
 import { useCloud } from './useCloud';
 import Setup from './Setup';
-import { Artwork } from './Artwork';
 import Reveal from './Reveal';
 import Launch from './Launch';
 import './style.css';
@@ -91,9 +91,6 @@ function App() {
       setSaveError(true);
     }
   }, [d]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [current]);
   function setTheme(value) {
     setMode(value);
     document.documentElement.dataset.theme = value;
@@ -193,8 +190,11 @@ function App() {
     setData(a);
     setLastStep(step);
     setError('');
-    if (screenOf(a) !== screenOf(d)) close();
-    else if (after !== 'stay' && after !== 'back') back(after);
+    if (screenOf(a) !== screenOf(d)) {
+      // The bar of the new screen is where the button was: not for the second tap of a double tap.
+      moved.current = performance.now();
+      close();
+    } else if (after !== 'stay' && after !== 'back') back(after);
     // When the change removed what the sheet was about, it has closed by itself already.
     else if (after === 'back' && from === sheets.current.at(-1)) back();
     // Reveal what the engine just made. The state above is already final; this is display only.
@@ -266,6 +266,7 @@ function App() {
       value={{
         d,
         S,
+        saveError,
         act,
         edit,
         open,
@@ -323,28 +324,17 @@ function App() {
         key={current}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="wrap"
       >
-        {(d.readError || saveError) && (
-          <p role="alert" className="error">
-            This device can’t save changes. Keep the app open until you’ve written down your results.
-          </p>
-        )}
         {setup ? (
-          <>
-            <div className="intro">
-              <div>
-                <h1 tabIndex={-1}>
-                  Session setup<span>.</span>
-                </h1>
-                <p>Pick your players and set up the courts.</p>
-              </div>
-              <Artwork />
-            </div>
-            <Setup saveError={saveError} />
-          </>
+          <Setup />
         ) : (
-          <Suspense fallback={<div className="skeleton" />}>
+          <Suspense
+            fallback={
+              <Screen>
+                <div className="skeleton" />
+              </Screen>
+            }
+          >
             <Live turn={turn} />
           </Suspense>
         )}
@@ -370,6 +360,7 @@ function App() {
     </Context.Provider>
   );
 }
+watchKeyboard();
 for (const event of ['pointerdown', 'keydown', 'click'])
   document.addEventListener(event, unlock, { capture: true });
 createRoot(document.getElementById('app')).render(

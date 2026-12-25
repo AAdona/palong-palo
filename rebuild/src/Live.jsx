@@ -20,7 +20,7 @@ import {
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
 import { play } from './sound';
-import { useApp, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
+import { useApp, Screen, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
 
 function Shuttle() {
   const field = useRef();
@@ -469,7 +469,22 @@ function Podium() {
     }
   }
   return (
-    <>
+    <Screen
+      bar={
+        <div className="row">
+          <button className="secondary" onClick={() => edit(E.resumeSession, 'Session resumed')}>
+            Back to games
+          </button>
+          <button className="secondary" onClick={copy}>
+            <Copy />
+            Copy recap
+          </button>
+          <button className="secondary" onClick={() => open('courts')}>
+            New session
+          </button>
+        </div>
+      }
+    >
       <Confetti />
       <div className="intro">
         <div>
@@ -497,18 +512,6 @@ function Podium() {
             </div>
           ))}
       </dl>
-      <div className="row flex-wrap mb-5">
-        <button className="secondary" onClick={() => edit(E.resumeSession, 'Session resumed')}>
-          Back to games
-        </button>
-        <button className="secondary" onClick={copy}>
-          <Copy />
-          Copy recap
-        </button>
-        <button className="secondary" onClick={() => open('courts')}>
-          New session
-        </button>
-      </div>
       <div className="courts mb-5">
         {S.courts.map((c, i) => E.pendingOn(S, i + 1) && <Court key={i} slot={i + 1} />)}
       </div>
@@ -550,7 +553,7 @@ function Podium() {
         </section>
       </div>
       <Results />
-    </>
+    </Screen>
   );
 }
 export default function Live({ turn }) {
@@ -562,7 +565,22 @@ export default function Live({ turn }) {
     queued = S.matches.some((m) => !m.started && !m.done);
   const waiting = waitingOnYou(S).map((slot) => E.courtLabel(S, slot));
   return (
-    <>
+    <Screen
+      bar={
+        <nav>
+          {[
+            ['players', Users, 'Players'],
+            ['stats', ChartNoAxesColumn, 'Stats'],
+            ['standings', Trophy, 'Standings'],
+          ].map(([type, Icon, label]) => (
+            <button key={type} onClick={() => open(type)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </nav>
+      }
+    >
       <div className="live-intro row">
         <h1 tabIndex={-1}>
           On court<span>.</span>
@@ -643,18 +661,6 @@ export default function Live({ turn }) {
         </p>
         <progress aria-label="Partnership coverage" value={sm.pairMet} max={sm.pairTotal || 1} />
       </section>
-      <nav>
-        {[
-          ['players', Users, 'Players'],
-          ['stats', ChartNoAxesColumn, 'Stats'],
-          ['standings', Trophy, 'Standings'],
-        ].map(([type, Icon, label]) => (
-          <button key={type} onClick={() => open(type)}>
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </nav>
       <Results />
       <button
         className="secondary mt-5 w-full"
@@ -669,6 +675,6 @@ export default function Live({ turn }) {
       >
         <Flag /> Finish session and see podium
       </button>
-    </>
+    </Screen>
   );
 }

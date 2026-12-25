@@ -5,6 +5,48 @@ import { X, ArrowLeft, Check, Minus, Plus, Undo2 } from 'lucide-react';
 
 export const Context = createContext(null);
 export const useApp = () => useContext(Context);
+/* One screen of the app: only the middle scrolls, and `bar` stays under it. */
+let shown = false;
+export function Screen({ bar, children }) {
+  const { d, saveError } = useApp(),
+    under = useRef();
+  // Messages sit right above the bar, whatever its height.
+  useLayoutEffect(() => {
+    const size = () =>
+      document.documentElement.style.setProperty('--bar', (under.current?.offsetHeight ?? 0) + 'px');
+    const watch = new ResizeObserver(size);
+    size();
+    if (under.current) watch.observe(under.current);
+    return () => watch.disconnect();
+  }, []);
+  useEffect(() => {
+    const title = document.querySelector('h1');
+    if (!title) return;
+    document.getElementById('app').scrollTop = 0;
+    // The button that led to this screen is gone, and keys only scroll the middle while the focus is in it.
+    if (shown && document.activeElement === document.body) title.focus({ preventScroll: true });
+    shown = true;
+  }, []);
+  return (
+    <>
+      <motion.div layoutScroll className="scroll">
+        <div className="wrap">
+          {(d.readError || saveError) && (
+            <p role="alert" className="error">
+              This device can’t save changes. Keep the app open until you’ve written down your results.
+            </p>
+          )}
+          {children}
+        </div>
+      </motion.div>
+      {bar && (
+        <div className="bar" ref={under}>
+          <div className="wrap">{bar}</div>
+        </div>
+      )}
+    </>
+  );
+}
 export function IconButton({ label, children, className = '', ...props }) {
   return (
     <button type="button" title={label} aria-label={label} className={'icon ' + className} {...props}>
