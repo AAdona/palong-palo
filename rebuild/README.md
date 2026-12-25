@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm test` for the scheduling, combining, sync, migration, timer, scoring, dashboard and color tests.
+Open the URL printed by Vite. Run `npm test` for the scheduling, combining, sync, migration, timer, scoring, fees, dashboard and color tests.
 
 For an installable production preview run
 
@@ -32,18 +32,19 @@ Serve `dist/` at the root of its own origin. The live site is built by Vercel fr
 5. Every court is one row on the live screen: its number, the four players on their sides, and one button. Tap **▶** (Start game) when play begins; the row lights up and a clock runs from the saved start time. Tap the **trophy** to pick the winner, which advances play. Tap the court number for the full court, where **Score** adds optional point controls. Neither points nor time selects a winner. When the engine makes new matches, a short reveal shows them; tap to skip, or choose Compact or Off in Settings → Match reveal.
 6. Tap a name during play to correct who played. Tap a completed game under **Played** (**Games** on a phone) to correct players or change a result. Clearing a winner requires the original players and court to be available.
 7. Use **Finish session**, in **Standings** or with the court settings (the sliders button), for the podium, awards and copyable recap. Unstarted assignments are dropped. Remaining games can still be scored. **Back to games** resumes rotation.
+8. **Fees and sobra** adds up the costs, what you collect and what is left over. Open it above **Start session**, with the court settings or on the recap. Set your prices once: they stay. Count the shuttlecocks used and the courts you extended as you go: a new session starts at zero. Everyone who played pays, also when they left early. Someone marked out before their first game does not. The sobra is only shown there, never in the recap you copy.
 
 Use the header speaker for mute and the gear for volume, appearance and personal alerts. **My player on this device** enables a distinct turn chime. Browser notifications are opt-in and depend on device support and permission. The app must be running on the device managing the session. Other devices get no push messages. Mute also silences vibration. Mobile browsers may suppress audio or vibration. Visual labels, the turn banner and messages remain available.
 
 ## Data
 
-The original storage keys are read once if available on the same origin. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. There are no backup files. To keep a copy, or to use the same data on another phone or browser, sign in with Google. Signed out, clearing the browser's data deletes everything.
+The original storage keys are read once if available on the same origin. The prices of the original app come along, but not the shuttlecocks that were used. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. There are no backup files. To keep a copy, or to use the same data on another phone or browser, sign in with Google. Signed out, clearing the browser's data deletes everything.
 
 ### Google account (optional)
 
-Signing in from **Settings** keeps the players, levels, lineup, current session and saved results in a private space for that Google account, and brings them to other phones. The phone's own copy stays the working copy, so everything works signed out and offline. Other phones pick up changes when the app is opened and every 20 seconds while it is on screen. Sound, theme and *My player on this device* stay per device.
+Signing in from **Settings** keeps the players, levels, lineup, current session, fees and saved results in a private space for that Google account, and brings them to other phones. The phone's own copy stays the working copy, so everything works signed out and offline. Other phones pick up changes when the app is opened and every 20 seconds while it is on screen. Sound, theme and *My player on this device* stay per device.
 
-- `src/sync.js` combines the phone and the account by comparing both with what they last agreed on, so removed players and cleared results stay removed. If two phones changed the current session, the app asks which one to keep.
+- `src/sync.js` combines the phone and the account by comparing both with what they last agreed on, so removed players and cleared results stay removed. If two phones changed the current session, the app asks which one to keep. Prices are combined one by one. What was used goes with its session. Versions of the app from before there were fees leave them out, which does not remove them.
 - `src/cloud.js` is the only file that uses Firebase. It is a separate download, for people who sign in or open Settings.
 - `firestore.rules` lets each person reach only their own data. Changing the file does nothing until it is published in the Firebase console.
 - Copy `.env.example` to `.env.local` and fill in the web app settings from the Firebase console. Without them, sign-in is hidden. The live site reads the same four values from `.env.production`; they are public settings, not secrets. A new address must be added under **Authentication > Settings > Authorized domains**. `vercel.json` allows the project's `firebaseapp.com` address.
@@ -65,6 +66,7 @@ The design system, motion rules and component list are in [docs/DESIGN.md](docs/
 - **Sheets** are a stack (`src/stack.js`), so an action never closes the sheet it was made in. In `src/main.jsx`, `act()` and `edit()` take what to do afterwards: stay, go back, or close everything when the screen changes.
 - **Rotation** lives in `js/engine.js`. Adjust `WEIGHTS`, `ranking`, `pickOne` and `pickMany` there. Each open court holds at most one assignment. Free players exclude all queued and playing participants. Ranking uses assigned games plus the late-entry adjustment, rest measured in match sequence numbers and small random variation. Balanced selection considers up to seven candidates for one court. Two courts optimize the top eight together. Larger batches fill sequentially. Fresh Partners considers all free players and stays on until Total Shuffle. Total Shuffle ignores past pairings for that shuffle only. Winners never receive scheduling priority. Player levels add `l` per step of difference (`levelCost`); with *Off*, or when nobody has a level, matches are exactly what they were without it.
 - **Timer and points** are in `src/model.js` and `src/Live.jsx`. The setup default is in `src/Setup.jsx`. Keep winner selection independent of these controls to preserve the original workflow.
+- **Fees** are calculated in `js/fees.js`, with the standard prices at the top. `whoPays` in `src/model.js` decides who is counted. The sheet is `src/Fees.jsx`.
 - **Stats and standings** use `js/history.js`, `ranking` in `src/model.js` and `src/Sheets.jsx`. All-time rankings require five games. The best all-time duo needs three games together.
 - **Performance and accessibility** use lazy-loaded live views and dialogs, native modal focus handling, motion preferences and transform-based animation. Production precaching is generated from the built assets by `scripts/offline.js`.
 

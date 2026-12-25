@@ -37,6 +37,7 @@ import {
 } from './model';
 import { tally, met, whyNot, combine, rename, claim, currentName } from './names';
 import { Numbers } from './Setup';
+import Fees, { peso } from './Fees';
 import { Standings, Court, Games, Finish } from './Live';
 import { play } from './sound';
 
@@ -585,7 +586,7 @@ function Result({ id }) {
   );
 }
 function Courts() {
-  const { S, act, edit, confirm } = useApp(),
+  const { d, S, act, edit, open, confirm } = useApp(),
     [typed, setTyped] = useState([]);
   // Courts can be added or undone while this is open, so unsaved numbers sit on top of the saved ones.
   const values = S.courts.map((c, i) => typed[i] ?? c.label);
@@ -642,8 +643,14 @@ function Courts() {
           <Finish />
         </div>
       )}
+      <button className="list mt-4" onClick={() => open('fees')}>
+        <div className="mr-auto">
+          Fees and sobra<small>{peso(d.fees.charge)} each</small>
+        </div>
+        <ChevronRight />
+      </button>
       <button
-        className="list mt-4"
+        className="list"
         onClick={() =>
           act((a) => {
             a.view = 'setup';
@@ -1093,6 +1100,7 @@ const all = {
   combine: [({ name }) => 'Combine ' + name + ' with…', CombineWith],
   merge: ['Combine players', CombinePlayers],
   courts: ['Courts & session', Courts, true],
+  fees: ['Fees and sobra', Fees, true],
   court: [({ slot }, S) => 'Court ' + E.courtLabel(S, slot), ({ slot }) => <Court slot={slot} detail />],
   stats: ['Game stats', Stats, true],
   games: ['Games played', Games, true],

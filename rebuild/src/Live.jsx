@@ -509,6 +509,9 @@ function Podium() {
             <Copy />
             Copy recap
           </button>
+          <button className="secondary" onClick={() => open('fees')}>
+            Fees and sobra
+          </button>
           <button className="secondary" onClick={() => open('courts')}>
             New session
           </button>

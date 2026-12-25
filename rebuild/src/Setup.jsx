@@ -9,7 +9,7 @@ import {
   Armchair,
   Play,
 } from 'lucide-react';
-import { useApp, Screen, Box, Tabs, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
+import { useApp, Screen, Box, Tabs, IconButton, CourtIcon, RosterPick, Toggle, Stepper, selectAll, MOVE } from './ui';
 import { Artwork } from './Artwork';
 import { courtLabels, newGame, pickedFirst } from './model';
 
@@ -24,7 +24,7 @@ export function Numbers({ values, change }) {
             inputMode="numeric"
             value={value}
             maxLength={2}
-            onFocus={(e) => e.target.select()}
+            onFocus={selectAll}
             onChange={(e) => change(values.map((v, j) => (j === i ? e.target.value.replace(/\D/g, '') : v)))}
           />
         </label>
@@ -136,6 +136,9 @@ export default function Setup() {
               <Armchair />
               <b>{n - used * 4}</b> resting
             </span>
+            <button className="link" onClick={() => open('fees')}>
+              Fees and sobra
+            </button>
           </div>
           <button className="primary" onClick={start} disabled={n < 4}>
             {n < 4 ? (

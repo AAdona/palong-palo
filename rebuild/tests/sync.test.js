@@ -547,7 +547,7 @@ async function agree(cloud, ...phones) {
   for (const p of phones) {
     await p.go();
     assert.equal(p.status.phase, 'synced');
-    for (const f of ['roster', 'picked', 'levels', 'aliases', 'history', 'S'])
+    for (const f of ['roster', 'picked', 'levels', 'aliases', 'fees', 'history', 'S'])
       assert.deepEqual(p.data[f], phones[0].data[f], f + ' differs');
     const open = p.data.S?.matches.filter((m) => !m.done).flatMap((m) => [...m.a, ...m.b]) ?? [];
     assert.equal(new Set(open).size, open.length, 'somebody has two places');
@@ -848,4 +848,134 @@ test('an open sheet closes when another phone changes what it is about', () => {
   for (const type of ['settings', 'history', 'add']) assert.ok(stands({ type }, gone), type);
   // Removed from the roster on the other phone.
   assert.ok(stands({ type: 'rename', name: 'Gelo' }, gone) && !stands({ type: 'rename', name: 'Adi' }, gone));
+});
+
+/* ---------- fees ---------- */
+const mine = { court: 200, price: 120, used: 4, ext: 1, extRate: 450, charge: 320 };
+/* What the app before there were fees does with the account: it keeps only the parts it knows. */
+async function savedByOlderApp(cloud, change = () => {}, uid = 'u1') {
+  const docs = cloud.users.get(uid),
+    state = await unpack(docs.state.data);
+  delete state.fees;
+  change(state);
+  docs.state = { ...docs.state, rev: docs.state.rev + 1, data: await pack(state) };
+}
+test('prices reach the other phone, and a new phone never replaces them with the standard ones', async () => {
+  const cloud = fakeCloud(),
+    a = phone(cloud);
+  a.edit((d) => (d.fees = mine));
+  await a.go();
+  const b = phone(cloud);
+  await b.go();
+  assert.deepEqual(b.data.fees, mine);
+  await agree(cloud, a, b);
+  assert.deepEqual(a.data.fees, mine);
+});
+test('different prices changed on two phones are both kept', async () => {
+  const { cloud, a, b } = await pair();
+  a.edit((d) => (d.fees.court = 210));
+  b.edit((d) => Object.assign(d.fees, { charge: 350, used: 3 }));
+  await a.go();
+  await b.go();
+  await agree(cloud, a, b);
+  assert.deepEqual(a.data.fees, { ...load({ getItem: () => null }).fees, court: 210, charge: 350, used: 3 });
+});
+test('the same price changed on two phones ends up the same on both', async () => {
+  const { cloud, a, b } = await pair();
+  a.edit((d) => (d.fees.court = 210));
+  b.edit((d) => (d.fees.court = 220));
+  await a.go();
+  await b.go();
+  await agree(cloud, a, b);
+  assert.equal(a.data.fees.court, 220);
+});
+test('a phone with the app from before fees does not lose them', async () => {
+  const { cloud, a, b } = await pair();
+  a.edit((d) => (d.fees = { ...mine }));
+  await a.go();
+  await savedByOlderApp(cloud, (s) => s.roster.push('Omar'));
+  a.edit((d) => d.fees.used++);
+  await a.go();
+  assert.deepEqual(a.data.fees, { ...mine, used: 5 });
+  assert.ok(a.data.roster.includes('Omar'), 'its other changes count');
+  await agree(cloud, a, b);
+  // Nobody changed the fees here: they still come back into the account.
+  await savedByOlderApp(cloud);
+  await b.go();
+  await agree(cloud, a, b);
+  assert.deepEqual(b.data.fees, { ...mine, used: 5 });
+});
+test('fees survive the first sync after an update, when the last one did not know them', async () => {
+  const { cloud, a, b } = await pair();
+  await savedByOlderApp(cloud);
+  await a.go();
+  for (const p of [a, b])
+    p.edit((d) => {
+      const base = JSON.parse(d.cloud.base.state);
+      delete base.fees;
+      d.cloud.base.state = JSON.stringify(base);
+    });
+  await savedByOlderApp(cloud);
+  a.edit((d) => (d.fees = { ...mine }));
+  await a.go();
+  await b.go();
+  await agree(cloud, a, b);
+  assert.deepEqual(b.data.fees, mine);
+});
+test('what was used belongs to its session: a new one on the other phone starts at nothing', async () => {
+  for (const first of ['a', 'b'])
+    for (const older of [false, true]) {
+      const { cloud, a, b } = await pair();
+      a.edit((d) => {
+        newGame(d);
+        playGames(d, 2);
+        Object.assign(d.fees, { used: 5, ext: 1, court: 200 });
+      });
+      await a.go();
+      await b.go();
+      // One phone counts one more in the old session while the other starts the next.
+      a.edit((d) => (d.fees.used = 6));
+      if (older) {
+        b.edit((d) => newGame(d));
+        await savedByOlderApp(cloud, (s) => (s.S = b.data.S));
+        await a.go();
+        assert.deepEqual([a.data.S.id, a.data.fees.used, a.data.fees.ext, a.data.fees.court], [b.data.S.id, 0, 0, 200]);
+        continue;
+      }
+      b.edit((d) => newGame(d));
+      const [x, y] = first === 'a' ? [a, b] : [b, a];
+      await x.go();
+      await y.go();
+      await agree(cloud, a, b);
+      assert.deepEqual([a.data.fees.used, a.data.fees.ext, a.data.fees.court], [0, 0, 200], 'first ' + first);
+    }
+});
+test('discarding a session on one phone keeps the prices', async () => {
+  const { cloud, a, b } = await pair();
+  a.edit((d) => {
+    newGame(d);
+    Object.assign(d.fees, { used: 2, court: 200 });
+  });
+  await a.go();
+  await b.go();
+  b.edit((d) => Object.assign(d, { S: null, view: 'setup' }));
+  a.edit((d) => (d.fees.charge = 350));
+  await b.go();
+  await a.go();
+  await agree(cloud, a, b);
+  assert.deepEqual([a.data.S, a.data.fees.court, a.data.fees.charge], [null, 200, 350]);
+});
+test('replacing this phone with the account replaces its prices too', async () => {
+  const cloud = fakeCloud(),
+    a = phone(cloud),
+    b = phone(cloud);
+  a.edit((d) => (d.fees = { ...mine }));
+  await a.go('u1');
+  b.edit((d) => (d.fees.charge = 500));
+  await b.go('u2');
+  await b.sync.detach();
+  await b.sync.attach({ uid: 'u1' });
+  assert.deepEqual(b.asked, ['account']);
+  await b.sync.answer('replace');
+  assert.deepEqual(b.data.fees, mine);
 });

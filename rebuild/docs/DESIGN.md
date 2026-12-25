@@ -66,7 +66,7 @@ Every page is exactly one screen: as high as the visible part (`100dvh`, less th
 
 Sheets are a stack (`src/stack.js`). An action never closes the sheet it was made in.
 
-- Lists (roster, players, games, courts, settings, standings) stay open after a change. On a phone they are as high as the screen. The other sheets are one short step and stay near the thumb.
+- Lists (roster, players, games, courts, fees, settings, standings) stay open after a change. On a phone they are as high as the screen, or as the part above the keyboard. The other sheets are one short step and stay near the thumb.
 - A single step (rename, confirm, swap, pick a winner) goes back to where it was opened, at the same scroll position. Covered sheets stay mounted, so nothing that was typed is lost.
 - *Back* appears when there is a sheet underneath. X, Escape and a tap outside close all of them.
 - Starting, finishing or discarding a session changes the screen, so that closes everything.
@@ -87,6 +87,7 @@ Sheets are a stack (`src/stack.js`). An action never closes the sheet it was mad
 | **Win sweep** | `.sweep` | A band in the accent colour crosses the court row when a winner is recorded. |
 | **Picked first** (`useOrder`) | `src/Setup.jsx` | Picked players slide to the top of the setup list, in the order they were picked. Only what is shown changes, never the saved roster. |
 | **Standings** (`AllTime`) | `src/Sheets.jsx` | Everyone with five games, ranked; the others under *Not ranked yet* with their wins and losses. |
+| **Fees and sobra** | `src/Fees.jsx` | What was used, the sums, then the prices, so the sobra stays in view above the keyboard. No colour and no display type: it is money, not a score. Below zero it says *Short by* instead of using a minus or red. The focus ring goes around a whole price field, because around the amount it would cover the name. |
 | **Google account** | `src/Sheets.jsx` (`Account`) | First in Settings. Status is an icon plus words: neutral when synced, amber when waiting or needing an answer, coral only when syncing failed. |
 | **Level bars** | `src/ui.jsx` (`LevelBars`) | One to three bars for Newbie, Beginner, Intermediate. Always neutral, never lime, and always written out in words beside the control. Shown in setup, *Edit roster* and *Players* only, never on the courts or the recap. |
 | **Countdown** | `CourtRow` | With a match length set, the row counts down, turns amber at *Time*, and chimes once when it reaches zero. |
@@ -158,9 +159,9 @@ Sheets are a stack (`src/stack.js`). An action never closes the sheet it was mad
 
 `tests/undo.test.js` covers Undo, and checks that no animation in `style.css` shares a name with one of Tailwind's, which would silently replace it.
 
-`tests/names.test.js` and `tests/sync.test.js` cover combining players, also with a phone that was offline. `tests/stack.test.js` covers the sheets and `tests/theme.test.js` the colours.
+`tests/names.test.js` and `tests/sync.test.js` cover combining players, also with a phone that was offline. `tests/fees.test.js` covers the sums, who pays, and prices from the original app. `tests/stack.test.js` covers the sheets and `tests/theme.test.js` the colours.
 
-`npm test`: 152 tests, all passing.
+`npm test`: 175 tests, all passing.
 
 ## Screens
 

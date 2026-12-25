@@ -663,19 +663,30 @@ small {
   gap: 9px 24px;
 }
 .summary {
-  flex: 1 1 200px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0;
   color: var(--muted);
   font-size: 15px;
 }
+.summary > * {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 6px;
+}
 .summary span {
   gap: 6px;
-  justify-content: center;
-  flex: 1;
+  border-right: 1px solid var(--line);
 }
-.summary span + span {
-  border-left: 1px solid var(--line);
+/* Higher than the line of text it is in, for the thumb. */
+.summary .link {
+  margin-block: -10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.summary .link:focus-visible {
+  outline-offset: -3px;
 }
 .summary b {
   color: var(--text);
@@ -760,6 +771,9 @@ dialog {
   scroll-padding-block: 76px 16px;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+dialog.full {
+  max-height: calc(var(--high, 100dvh) - 24px);
 }
 dialog[open] {
   animation: slide 0.22s ease-out;
@@ -943,6 +957,105 @@ dialog[data-step='back'] .pane {
   width: 11px;
   height: 9px;
   color: var(--muted);
+}
+/* Fees and sobra: what was used, the sums, and the prices under them. */
+.fee > .row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 52px;
+}
+.fee .row input:not([type='range']) {
+  width: 60px;
+  min-height: 44px;
+  padding: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+.fee .options {
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.fee .options button {
+  flex: 1 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+.fee dl {
+  margin-top: 8px;
+  padding-block: 6px;
+  border-block: 1px solid var(--line);
+}
+.fee dl > div,
+.sobra {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 4px 0;
+}
+.fee dt {
+  color: var(--muted);
+}
+.fee dd,
+.sobra b {
+  margin-left: auto;
+}
+.fee dl,
+.sobra,
+.fee input {
+  font-variant-numeric: tabular-nums;
+}
+.sobra {
+  padding-top: 8px;
+  font-size: 22px;
+  font-weight: 700;
+}
+/* Two fields next to each other, until large text needs the whole width for one. */
+.prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.6em, (100% - 8px) / 2)), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.prices label {
+  padding: 7px 12px 4px;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  background: var(--inner);
+}
+.prices label:has([aria-invalid='true']) {
+  border-color: var(--error);
+}
+/* The ring goes around the whole field. Around the amount alone it would cover the name above it. */
+.prices label:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.prices input:focus-visible {
+  outline: none;
+}
+.prices span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.prices label input:not([type='range']) {
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+@media (max-height: 680px) {
+  .fee > .row {
+    min-height: 48px;
+  }
+  .fee dl > div {
+    padding-block: 2px;
+  }
 }
 @media (min-width: 541px) {
   .pick .bars {
@@ -1568,6 +1681,9 @@ nav button {
   .bar .secondary {
     font-size: 13px;
   }
+  .bar .secondary .lucide {
+    display: none;
+  }
   .secondary .lucide {
     width: 17px;
   }
@@ -1592,7 +1708,7 @@ nav button {
   }
   /* A list is a page of its own, exactly as high as the screen. */
   dialog.full {
-    height: 100%;
+    height: var(--high, 100dvh);
     max-height: none;
     border: 0;
     border-radius: 0;
@@ -1628,6 +1744,12 @@ nav button {
   }
 }
 @media (max-width: 370px) {
+  .fee .options {
+    gap: 4px;
+  }
+  .fee .options button {
+    min-width: 38px;
+  }
   .brand .mark {
     display: none;
   }
@@ -2736,6 +2858,9 @@ header .wrap {
   }
   .podium strong {
     font-size: 15px;
+  }
+  .podium > div {
+    padding-inline: 4px;
   }
   .recap .panel,
   .winners {

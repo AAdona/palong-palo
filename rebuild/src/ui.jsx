@@ -144,13 +144,21 @@ export function Toggle({ on, label, action }) {
     </button>
   );
 }
-export function Stepper({ value, min, max, change, label }) {
+/* For `onFocus`: typing replaces what is in the field. Twice, because Safari puts the cursor where the field
+   was tapped right after the first time. */
+export function selectAll({ target }) {
+  const { value } = target;
+  target.select();
+  setTimeout(() => target.value === value && target.setSelectionRange(0, value.length));
+}
+/* Shows the number between − and +. A field to type it in can take its place. */
+export function Stepper({ value, min, max, change, label, children }) {
   return (
     <div className="flex items-center gap-2">
       <IconButton label={'Decrease ' + label} disabled={value <= min} onClick={() => change(value - 1)}>
         <Minus />
       </IconButton>
-      <b className="tabular-nums">{value}</b>
+      {children ?? <b className="tabular-nums">{value}</b>}
       <IconButton label={'Increase ' + label} disabled={value >= max} onClick={() => change(value + 1)}>
         <Plus />
       </IconButton>

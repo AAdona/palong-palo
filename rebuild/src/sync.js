@@ -10,12 +10,13 @@
    `history` has the saved results. `state.hist` is the version of `history` it belongs with. */
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
+import * as Fees from '../js/fees.js';
 import { load, key, defaults } from './model.js';
 import { currentName, follow, followRecords, onePlaceEach } from './names.js';
 
 const FORMAT = 1;
 const MAX_BYTES = 900000;
-const FIELDS = ['roster', 'picked', 'levels', 'cfg', 'S', 'aliases'];
+const FIELDS = ['roster', 'picked', 'levels', 'cfg', 'S', 'aliases', 'fees'];
 const blank = () => load({ getItem: () => null });
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -113,6 +114,16 @@ function mergeSession(b, l, r, keep) {
   const [S, spare] = keep === 'local' ? [l, r] : [r, l];
   return { S, spare: other ? spare : null };
 }
+/* Prices are combined one by one. What was used belongs to a session, so it comes from the phone whose
+   session is kept. The app before there were fees leaves them out, which says nothing about the prices. */
+function mergeFees(b, l, r, S) {
+  const was = b.fees ?? Fees.DEFAULTS;
+  const [mine, theirs] = [l, r].map((x) => x.fees ?? (x.S?.id === b.S?.id ? was : { ...was, used: 0, ext: 0 }));
+  const fees = Object.fromEntries(Object.keys(was).map((k) => [k, pick(was[k], mine[k], theirs[k])]));
+  if (l.S?.id === r.S?.id) return fees;
+  const { used, ext } = S?.id === l.S?.id ? mine : theirs;
+  return { ...fees, used, ext };
+}
 function mergeState(b, l, r, keep) {
   // The app before names could be combined leaves `aliases` out, which says nothing about them.
   const was = b.aliases ?? {},
@@ -141,6 +152,7 @@ function mergeState(b, l, r, keep) {
     cfg: pick(b.cfg, l.cfg, r.cfg),
     S: S && !eq(S.levels ?? {}, levels) ? { ...S, levels } : S,
     aliases,
+    fees: mergeFees(b, l, r, S),
   };
   if (S) onePlaceEach(state.S);
   return { state, spare };
@@ -205,6 +217,7 @@ async function reconcile(tx, d, keep, sending) {
     const saved = await unpack(doc.data);
     remote = stateOf(load({ getItem: (k) => (k === key ? JSON.stringify(saved) : null) }));
     if (!saved.aliases) remote.aliases = null;
+    if (!saved.fees) remote.fees = null;
     const merged = mergeState(base ? JSON.parse(base.state) : startingPoint(d), local, remote, keep);
     if (merged.ask) throw problem('ask', merged.ask);
     ({ state, spare } = merged);
@@ -379,8 +392,8 @@ export function createSync({ cloud, get, commit, onStatus, onAsk, onGone, online
       if (asking !== 'account') return;
       if (what === 'cancel') return leave({ on: false });
       if (what === 'replace') {
-        const { roster, picked, levels, cfg, S, aliases, history, view, me } = blank();
-        commit({ ...get(), roster, picked, levels, cfg, S, aliases, history, view, me });
+        const { roster, picked, levels, cfg, S, aliases, fees, history, view, me } = blank();
+        commit({ ...get(), roster, picked, levels, cfg, S, aliases, fees, history, view, me });
       }
       return start(next);
     },

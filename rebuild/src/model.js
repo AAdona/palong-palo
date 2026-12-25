@@ -1,5 +1,6 @@
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
+import * as Fees from '../js/fees.js';
 
 export const key = 'palong-palo.electric.v1';
 export const defaults = ['Gelay', 'Adi', 'Bajeng', 'Gelo', 'Deyb', 'Sarah', 'Peton', 'Eula', 'Yuyi', 'JJ'];
@@ -13,6 +14,16 @@ export const everyone = ({ roster, S, history = [] }) => [
     ...history.flatMap((s) => s.matches.flatMap((m) => [...m.a, ...m.b])),
   ]),
 ];
+/* The prices of the original app are in its own data, or came along into this one. What was used then is not
+   for this session. Damaged data there must not keep this app from opening. */
+function oldPrices(data, storage) {
+  try {
+    const fee = data.fee ?? JSON.parse(storage.getItem('monday-doubles.v1'))?.fee;
+    return { ...fee, used: 0, ext: 0 };
+  } catch {
+    return null;
+  }
+}
 export function load(storage) {
   const initial = {
     roster: defaults,
@@ -53,6 +64,7 @@ export function load(storage) {
       ),
     ),
     S,
+    fees: Fees.clean(data.fees ?? oldPrices(data, storage)),
     cfg: {
       ...initial.cfg,
       ...data.cfg,
@@ -77,6 +89,17 @@ export function newGame(d) {
   );
   d.S.minutes = d.cfg.minutes;
   d.view = 'schedule';
+  // Prices stay. What was used belonged to the last session.
+  d.fees = { ...d.fees, used: 0, ext: 0 };
+}
+/* Who the fees are for. In a session that is everyone in it, and everyone who played and has left. Someone
+   marked out before their first game never came. On the setup screen it is who is picked. */
+export function whoPays({ S, view, picked, cfg }) {
+  if (!S || view === 'setup') return { players: picked.length, left: 0, courts: cfg.courts };
+  const here = new Set(S.active),
+    all = new Set(here);
+  for (const m of S.matches) if (m.started || m.done) for (const n of [...m.a, ...m.b]) all.add(n);
+  return { players: all.size, left: all.size - here.size, courts: S.courts.length };
 }
 /* Player levels, saved with the roster. The session in progress keeps a copy for the scheduler, which
    uses it for the next match it makes. An empty level clears it. */
