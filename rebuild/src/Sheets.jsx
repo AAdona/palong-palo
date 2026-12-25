@@ -26,7 +26,6 @@ import { useApp, Dialog, IconButton, Avatar, Toggle, LevelBars, levelNames } fro
 import {
   archiveCurrent,
   courtLabels,
-  rename,
   same,
   participation,
   sides,

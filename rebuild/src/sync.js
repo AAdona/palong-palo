@@ -11,10 +11,11 @@
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
 import { load, key, defaults } from './model.js';
+import { currentName, follow, followRecords, onePlaceEach } from './names.js';
 
 const FORMAT = 1;
 const MAX_BYTES = 900000;
-const FIELDS = ['roster', 'picked', 'levels', 'cfg', 'S'];
+const FIELDS = ['roster', 'picked', 'levels', 'cfg', 'S', 'aliases'];
 const blank = () => load({ getItem: () => null });
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -72,6 +73,32 @@ function mergeNames(base, local, remote) {
     .map((name) => spelling.get(name.toLowerCase()) ?? name);
 }
 const pick = (b, l, r) => (eq(l, b) ? r : l);
+/* Names that were combined into another, one by one. Changed on both phones: if someone new got the name
+   on one of them it is theirs, and otherwise the last combine counts. */
+function mergeAliases(b, l, r) {
+  const merged = [...new Set([...Object.keys(l), ...Object.keys(r)])].map((n) => {
+    const [was, mine, theirs] = [b, l, r].map((x) => (Object.hasOwn(x, n) ? x[n] : null));
+    if (eq(mine, was) || eq(theirs, was)) return [n, pick(was, mine, theirs)];
+    return [n, mine && theirs && (mine.at < theirs.at ? theirs : mine)];
+  });
+  return untie(Object.fromEntries(merged.filter(([, x]) => x)));
+}
+/* Two phones can combine the same two names in opposite ways. The oldest step of such a circle is dropped. */
+function untie(aliases) {
+  for (const start of Object.keys(aliases).sort()) {
+    const circle = [];
+    let n = start;
+    while (Object.hasOwn(aliases, n) && !circle.includes(n)) {
+      circle.push(n);
+      n = aliases[n].to.toLowerCase();
+    }
+    if (n !== start || !circle.length) continue;
+    const [oldest] = circle.sort((x, y) => aliases[x].at - aliases[y].at || (x < y ? -1 : 1));
+    const { [oldest]: _, ...rest } = aliases;
+    return untie(rest);
+  }
+  return aliases;
+}
 /* Two copies of the current session cannot be mixed: players would be double booked. Returns the
    one to use, or `ask` when both changed. `spare` is a different session whose results must be kept. */
 function mergeSession(b, l, r, keep) {
@@ -87,10 +114,15 @@ function mergeSession(b, l, r, keep) {
   return { S, spare: other ? spare : null };
 }
 function mergeState(b, l, r, keep) {
+  // The app before names could be combined leaves `aliases` out, which says nothing about them.
+  const was = b.aliases ?? {},
+    aliases = mergeAliases(was, l.aliases ?? was, r.aliases ?? was);
+  // With the same names on every side, a combine on one phone is not mistaken for a change to every game.
+  [b, l, r] = [b, l, r].map((x) => follow(x, aliases));
   const { S, spare, ask } = mergeSession(b.S, l.S, r.S, keep);
   if (ask) return { ask };
   const roster = mergeNames(b.roster, l.roster, r.roster);
-  const chosen = new Set(mergeNames(b.picked, l.picked, r.picked).map((n) => n.toLowerCase()));
+  const onRoster = new Map(roster.map((n) => [n.toLowerCase(), n]));
   const spelled = new Map([...(S ? E.allNames(S) : []), ...roster].map((n) => [n.toLowerCase(), n]));
   const [lb, ll, lr] = [b, l, r].map(
     (x) => new Map(Object.entries(x.levels).map(([n, level]) => [n.toLowerCase(), level])),
@@ -102,11 +134,15 @@ function mergeState(b, l, r, keep) {
   }
   const state = {
     roster,
-    picked: roster.filter((n) => chosen.has(n.toLowerCase())),
+    picked: mergeNames(b.picked, l.picked, r.picked)
+      .map((n) => onRoster.get(n.toLowerCase()))
+      .filter(Boolean),
     levels,
     cfg: pick(b.cfg, l.cfg, r.cfg),
     S: S && !eq(S.levels ?? {}, levels) ? { ...S, levels } : S,
+    aliases,
   };
+  if (S) onePlaceEach(state.S);
   return { state, spare };
 }
 function mergeHistory(base, local, remote) {
@@ -168,20 +204,21 @@ async function reconcile(tx, d, keep, sending) {
   if (doc) {
     const saved = await unpack(doc.data);
     remote = stateOf(load({ getItem: (k) => (k === key ? JSON.stringify(saved) : null) }));
+    if (!saved.aliases) remote.aliases = null;
     const merged = mergeState(base ? JSON.parse(base.state) : startingPoint(d), local, remote, keep);
     if (merged.ask) throw problem('ask', merged.ask);
     ({ state, spare } = merged);
   }
   const known = base?.history ?? {};
-  let history = d.history,
+  let history = followRecords(d.history, state.aliases),
     version = doc?.hist ?? 0,
     changed = !doc;
-  if (doc && (!base || spare || doc.hist !== base.hist || !eq(marks(d.history), known))) {
+  if (doc && (!base || spare || doc.hist !== base.hist || !eq(marks(history), known))) {
     const old = await tx.read('history');
     if (!old || old.rev !== doc.hist) throw problem('incomplete');
     if (old.v !== FORMAT) throw problem('newer');
     const theirs = Archive.cleanList(await unpack(old.data));
-    history = keepResults(mergeHistory(known, d.history, theirs), spare);
+    history = followRecords(keepResults(mergeHistory(known, d.history, theirs), spare), state.aliases);
     changed = !eq(marks(history), marks(theirs));
   }
   if (changed) version++;
@@ -203,8 +240,10 @@ async function reconcile(tx, d, keep, sending) {
 function apply(before, now, out) {
   const merged = mergeState(stateOf(before), stateOf(now), out.state);
   if (merged.ask) return null;
-  const history = keepResults(mergeHistory(marks(before.history), now.history, out.history), merged.spare);
-  const next = { ...now, cloud: { ...now.cloud, base: out.base, sent: null } };
+  const { aliases } = merged.state;
+  const results = keepResults(mergeHistory(marks(before.history), now.history, out.history), merged.spare);
+  const history = followRecords(results, aliases);
+  const next = { ...now, me: currentName({ aliases }, now.me), cloud: { ...now.cloud, base: out.base, sent: null } };
   for (const f of FIELDS) if (!eq(now[f], merged.state[f])) next[f] = merged.state[f];
   if (!eq(marks(now.history), marks(history))) next.history = history;
   if (!next.S) next.view = 'setup';
@@ -253,7 +292,7 @@ export function createSync({ cloud, get, commit, onStatus, onAsk, onGone, online
         next = apply(before, now, out);
       if (!next) return void (again = true);
       const moved = next.cloud.base.rev !== now.cloud.base?.rev || next.cloud.base.gen !== now.cloud.base?.gen;
-      const same = [...FIELDS, 'history', 'view'].every((k) => next[k] === now[k]);
+      const same = [...FIELDS, 'history', 'view', 'me'].every((k) => next[k] === now[k]);
       if (moved || !same || now.cloud.sent) commit(next);
       if (inStep(get())) status('synced');
       else again = true;
@@ -339,8 +378,8 @@ export function createSync({ cloud, get, commit, onStatus, onAsk, onGone, online
       if (asking !== 'account') return;
       if (what === 'cancel') return leave({ on: false });
       if (what === 'replace') {
-        const { roster, picked, levels, cfg, S, history, view, me } = blank();
-        commit({ ...get(), roster, picked, levels, cfg, S, history, view, me });
+        const { roster, picked, levels, cfg, S, aliases, history, view, me } = blank();
+        commit({ ...get(), roster, picked, levels, cfg, S, aliases, history, view, me });
       }
       return start(next);
     },

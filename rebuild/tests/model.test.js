@@ -7,11 +7,11 @@ import {
   newGame,
   score,
   timeLeft,
-  rename,
   courtLabels,
   nextMatch,
   participation,
 } from '../src/model.js';
+import { rename } from '../src/names.js';
 
 const read = (values = {}) => load({ getItem: (k) => values[k] ?? null });
 

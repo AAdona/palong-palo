@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
-import { load, key, newGame, rename, setLevel, archiveCurrent, defaults, undoStep, keepUndo, sheetStands } from '../src/model.js';
+import * as M from '../src/model.js';
+import { everyone, whyNot, combine, rename, claim, currentName } from '../src/names.js';
 import { createSync, pack, unpack } from '../src/sync.js';
+
+const { load, key, newGame, setLevel, archiveCurrent, defaults, undoStep, keepUndo, applyUndo, sheetStands } = M;
 
 /* A pretend cloud with the same promises as the real one: transactions, whole documents, one space per user. */
 function fakeCloud() {
@@ -498,6 +501,330 @@ test('several phones changing things in any order end up the same, with no resul
       assert.equal(p.status.phase, 'synced');
     }
   }
+});
+
+/* ---------- two names of one person ---------- */
+const night = (id, name, results, created) => ({
+  id,
+  created,
+  matches: [...results].map((r, i) => ({ r: i, c: 1, a: [name, 'Ana'], b: ['Ben', 'Cy'], w: r === 'W' ? 'a' : 'b' })),
+});
+/* Gelay 3-1 and Gelai 2-2, on two phones that share an account. */
+async function twoNames(more = () => {}) {
+  const cloud = fakeCloud();
+  const a = phone(cloud);
+  a.edit((d) => {
+    d.roster = ['Gelay', 'Gelai', 'Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'];
+    d.picked = ['Gelai', 'Ana', 'Ben', 'Cy', 'Dee'];
+    d.cfg.courts = 1;
+    d.history = [night('s1', 'Gelay', 'WWWL', 1), night('s2', 'Gelai', 'WLWL', 2)];
+    more(d);
+  });
+  await a.go();
+  const b = phone(cloud);
+  await b.go();
+  return { cloud, a, b };
+}
+const merge = (p) => p.edit((d) => combine(d, 'Gelai', 'Gelay'));
+const standing = (p, name) => {
+  const all = Archive.computeStats(Archive.allSessions(p.data.history, p.data.S)).players;
+  const one = all.find((x) => x.name === name);
+  return one && one.w + '-' + one.l;
+};
+const syncAll = async (...phones) => {
+  for (let i = 0; i < 2; i++) for (const p of phones) await p.go();
+};
+/* The same numbers on every run. */
+const random = (seed) => (n) => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+};
+/* Every phone has the same data, nobody has two places, and nothing is left to send. */
+async function agree(cloud, ...phones) {
+  const writes = cloud.writes;
+  for (const p of phones) {
+    await p.go();
+    assert.equal(p.status.phase, 'synced');
+    for (const f of ['roster', 'picked', 'levels', 'aliases', 'history', 'S'])
+      assert.deepEqual(p.data[f], phones[0].data[f], f + ' differs');
+    const open = p.data.S?.matches.filter((m) => !m.done).flatMap((m) => [...m.a, ...m.b]) ?? [];
+    assert.equal(new Set(open).size, open.length, 'somebody has two places');
+    assert.ok(p.data.picked.every((n) => p.data.roster.includes(n)));
+  }
+  assert.equal(cloud.writes, writes, 'still writing with nothing new');
+}
+
+test('two players combined on one phone are one on a phone that was offline', async () => {
+  for (const first of ['a', 'b']) {
+    const { cloud, a, b } = await twoNames();
+    merge(a);
+    b.edit((d) => {
+      d.me = 'Gelai';
+      setLevel(d, 'Gelai', 'newbie');
+      d.history = [...d.history, night('s3', 'Gelai', 'W', 3)];
+      d.roster = [...d.roster, 'Ivy'];
+    });
+    b.reload();
+    await (first === 'a' ? syncAll(a, b) : syncAll(b, a));
+    for (const p of [a, b]) {
+      assert.equal(standing(p, 'Gelay'), '6-3', first);
+      assert.ok(!everyone(p.data).includes('Gelai'), first);
+      assert.deepEqual([p.data.levels, p.data.picked[0]], [{ Gelay: 'newbie' }, 'Gelay']);
+      assert.ok(p.data.roster.includes('Ivy'));
+    }
+    assert.equal(b.data.me, 'Gelay');
+    assert.deepEqual([a.asked, b.asked], [[], []]);
+    await agree(cloud, a, b);
+  }
+});
+test('games logged under the old name in the same session follow, without a question', async () => {
+  for (const first of ['a', 'b']) {
+    const { cloud, a, b } = await twoNames(newGame);
+    merge(a);
+    b.edit((d) => playGames(d, 3));
+    await (first === 'a' ? syncAll(a, b) : syncAll(b, a));
+    assert.deepEqual([a.asked, b.asked, games(a.data)], [[], [], 11], first);
+    assert.ok(a.data.S.active.includes('Gelay') && !everyone(a.data).includes('Gelai'));
+    await agree(cloud, a, b);
+  }
+});
+test('undoing a combine brings both names back on every phone', async () => {
+  const { cloud, a, b } = await twoNames(newGame);
+  const before = a.data;
+  merge(a);
+  const step = undoStep(before, a.data, 'x');
+  await syncAll(a, b);
+  assert.equal(standing(b, 'Gelay'), '5-3');
+  a.data = applyUndo(a.data, step);
+  b.edit((d) => (d.roster = [...d.roster, 'Ivy']));
+  await syncAll(b, a);
+  for (const p of [a, b]) assert.deepEqual([standing(p, 'Gelay'), standing(p, 'Gelai'), p.data.aliases], ['3-1', '2-2', {}]);
+  assert.ok(b.data.roster.includes('Gelai') && b.data.S.active.includes('Gelai'));
+  await agree(cloud, a, b);
+});
+test('two phones that combined the same names in opposite ways end up with the last one', async () => {
+  for (const [atA, atB] of [[1, 2], [2, 1], [1, 1]])
+    for (const first of ['a', 'b']) {
+      const { cloud, a, b } = await twoNames(newGame);
+      a.edit((d) => (combine(d, 'Gelai', 'Gelay'), (d.aliases.gelai.at = atA)));
+      b.edit((d) => (combine(d, 'Gelay', 'Gelai'), (d.aliases.gelay.at = atB)));
+      await (first === 'a' ? syncAll(a, b) : syncAll(b, a));
+      const kept = everyone(a.data).filter((n) => /^Gela/.test(n));
+      assert.equal(kept.length, 1);
+      if (atA !== atB) assert.equal(kept[0], atA > atB ? 'Gelay' : 'Gelai');
+      assert.equal(standing(b, kept[0]), '5-3');
+      await agree(cloud, a, b);
+    }
+});
+test('a reply lost while combining does not turn the phone against itself', async () => {
+  for (const reload of [false, true]) {
+    const { cloud, a, b } = await twoNames(newGame);
+    merge(a);
+    for (let i = 0; i < 2; i++) {
+      cloud.dropReply = true;
+      await a.go();
+      assert.equal(a.status.phase, 'waiting');
+      if (reload) a.reload();
+      a.edit((d) => playGames(d, 1));
+    }
+    await syncAll(a, b);
+    assert.deepEqual([a.asked, b.asked, games(b.data)], [[], [], 10]);
+    await agree(cloud, a, b);
+  }
+});
+test('someone new who gets the old name stays a separate player', async () => {
+  const { cloud, a, b } = await twoNames();
+  merge(a);
+  await syncAll(a, b);
+  b.edit((d) => {
+    claim(d, 'Gelai');
+    d.roster = [...d.roster, 'Gelai'];
+    d.history = [...d.history, night('s3', 'Gelai', 'L', 3)];
+  });
+  a.edit((d) => (d.history = [...d.history, night('s4', 'Gelay', 'W', 4)]));
+  await syncAll(b, a);
+  for (const p of [a, b]) assert.deepEqual([standing(p, 'Gelay'), standing(p, 'Gelai')], ['6-3', '0-1']);
+  await agree(cloud, a, b);
+});
+test('names combined in one account do not touch another account', async () => {
+  const { cloud, a } = await twoNames();
+  merge(a);
+  await a.go();
+  const other = phone(cloud);
+  other.edit((d) => {
+    d.roster = ['Gelai', 'Omar'];
+    d.picked = [];
+    d.history = [night('o1', 'Gelai', 'W', 1)];
+  });
+  await other.go('u2');
+  await a.sync.detach();
+  await a.sync.attach({ uid: 'u2' });
+  await a.sync.answer('replace');
+  assert.deepEqual([a.data.roster, a.data.aliases, standing(a, 'Gelai')], [['Gelai', 'Omar'], {}, '1-0']);
+});
+test('a saved game with both names is kept as it is', async () => {
+  const { cloud, a, b } = await twoNames();
+  merge(a);
+  const odd = night('s3', 'Gelai', 'WL', 3);
+  odd.matches[1].b = ['Gelay', 'Cy'];
+  b.edit((d) => (d.history = [...d.history, odd]));
+  await syncAll(a, b);
+  for (const p of [a, b]) {
+    assert.deepEqual(p.data.history[2], odd);
+    assert.equal(games(p.data), 10);
+    assert.deepEqual(p.data.roster.filter((n) => /^Gela/.test(n)), ['Gelay']);
+  }
+  await agree(cloud, a, b);
+});
+/* A session where each name is on a different court, both waiting. */
+const twoCourts = (d) => {
+  d.picked = d.roster;
+  d.cfg.courts = 2;
+  newGame(d);
+  const places = [['Gelay', 'Ana', 'Ben', 'Cy'], ['Gelai', 'Dee', 'Eli', 'Fay']];
+  d.S.matches.forEach((m, i) => ((m.a = places[i].slice(0, 2)), (m.b = places[i].slice(2))));
+};
+test('both names on court on the other phone: they become one when a game ends', async () => {
+  const { cloud, a, b } = await twoNames(twoCourts);
+  merge(a);
+  await a.go();
+  b.edit((d) => d.S.matches.forEach((m) => E.startMatch(d.S, m.id)));
+  await b.go();
+  assert.deepEqual(b.asked, ['session'], 'both phones changed the matches');
+  await b.sync.choose('local');
+  assert.deepEqual(b.data.S.matches.map((m) => m.a[0]), ['Gelay', 'Gelai'], 'the games on court go on');
+  assert.ok(!b.data.roster.includes('Gelai'));
+  await agree(cloud, a, b);
+  b.edit((d) => (E.setResult(d.S, d.S.matches[0].id, 'a'), E.fill(d.S)));
+  await syncAll(b, a);
+  for (const p of [a, b]) assert.ok(!everyone(p.data).includes('Gelai'));
+  assert.equal(standing(a, 'Gelay'), '6-3');
+  await agree(cloud, a, b);
+});
+test('a player who gets two places through a combine on another phone keeps one', async () => {
+  // Only Gelay is in a match when the names are combined. Later both are, on the phone that does not know.
+  const { cloud, a, b } = await twoNames((d) => {
+    twoCourts(d);
+    d.S.matches[1].a[0] = 'Gus';
+  });
+  merge(a);
+  b.edit((d) => (d.S.matches[1].a[0] = 'Gelai'));
+  await syncAll(a, b);
+  assert.deepEqual([a.asked, b.asked], [[], []]);
+  assert.deepEqual(a.data.S.matches[0].a, ['Gelay', 'Ana']);
+  assert.ok(!everyone(a.data).includes('Gelai'));
+  await agree(cloud, a, b);
+});
+test('combining or logging a game while a sync is running loses nothing', async () => {
+  const one = await twoNames(newGame);
+  one.a.edit((d) => (d.roster = [...d.roster, 'Ivy']));
+  one.cloud.during = () => {
+    one.cloud.during = null;
+    merge(one.a);
+  };
+  await syncAll(one.a, one.b);
+  assert.equal(standing(one.b, 'Gelay'), '5-3');
+  await agree(one.cloud, one.a, one.b);
+  const two = await twoNames(newGame);
+  merge(two.a);
+  await two.a.go();
+  two.cloud.during = () => {
+    two.cloud.during = null;
+    two.b.edit((d) => playGames(d, 2));
+  };
+  await syncAll(two.b, two.a);
+  assert.deepEqual([two.b.asked, games(two.a.data)], [[], 10]);
+  assert.ok(!everyone(two.b.data).includes('Gelai'));
+  await agree(two.cloud, two.a, two.b);
+});
+test('players keep the order they were picked in on every phone', async () => {
+  const { cloud, a, b } = await twoNames();
+  a.edit((d) => (d.picked = ['Hal', 'Ana', 'Gelay']));
+  await syncAll(a, b);
+  assert.deepEqual(b.data.picked, ['Hal', 'Ana', 'Gelay']);
+  b.reload();
+  b.edit((d) => (d.picked = [...d.picked, 'Ben']));
+  await syncAll(b, a);
+  assert.deepEqual(a.data.picked, ['Hal', 'Ana', 'Gelay', 'Ben']);
+  await agree(cloud, a, b);
+});
+test('phones that combine, undo, add and play in any order end up the same, with no game lost', async () => {
+  const rnd = random(3);
+  const seen = { combine: 0, undo: 0, claim: 0, session: 0, asked: 0 };
+  for (let round = 0; round < 20; round++) {
+    const cloud = fakeCloud();
+    const phones = [phone(cloud), phone(cloud), phone(cloud)];
+    for (const p of phones) await p.go();
+    const added = new Map();
+    for (let i = 0; i < 45; i++) {
+      const p = phones[rnd(3)],
+        what = rnd(12),
+        any = (list) => list[rnd(list.length)];
+      cloud.offline = rnd(4) === 0;
+      if (what < 3) {
+        if (p.data.roster.length < 4) continue;
+        // A night with whoever this phone knows, also names that another phone has combined by now.
+        const names = [];
+        while (names.length < 4) names.push(any(p.data.roster.filter((n) => !names.includes(n))));
+        const night = rec('r' + round + '-' + i, 1 + rnd(4), names, i);
+        added.set(night.id, night.matches.map((m) => m.w));
+        p.edit((d) => (d.history = Archive.upsert(d.history, night)));
+      } else if (what < 5) {
+        const from = any(everyone(p.data)),
+          to = any(p.data.roster);
+        if (from === to || p.data.roster.length < 6 || whyNot(p.data, from, to)) continue;
+        const before = p.data;
+        p.edit((d) => combine(d, from, to));
+        p.undo = { after: p.data, step: undoStep(before, p.data, 'x') };
+        seen.combine++;
+      } else if (what === 5 && p.undo) {
+        if (keepUndo(p.undo.step, p.undo.after, p.data)) {
+          p.data = applyUndo(p.data, p.undo.step);
+          seen.undo++;
+        }
+        p.undo = null;
+      } else if (what === 6) {
+        const old = Object.keys(p.data.aliases)[0];
+        if (!old || p.data.roster.some((n) => n.toLowerCase() === old)) continue;
+        p.edit((d) => (claim(d, old), (d.roster = [...d.roster, E.capName(old)])));
+        seen.claim++;
+      } else if (what === 7 && round % 2) {
+        p.edit((d) => (d.S ? playGames(d, Math.min(1, d.S.matches.filter((m) => !m.done).length)) : newGame(d)));
+        seen.session++;
+      } else if (what === 8) p.reload();
+      else {
+        await p.go();
+        if (p.status.phase === 'choose') {
+          seen.asked++;
+          await p.sync.choose(any(['local', 'remote']));
+        }
+      }
+    }
+    cloud.offline = false;
+    for (let i = 0; i < 3; i++)
+      for (const p of phones) {
+        await p.go();
+        if (p.status.phase === 'choose') await p.sync.choose('local');
+      }
+    await agree(cloud, ...phones);
+    const { data } = phones[0];
+    for (const [id, winners] of added)
+      assert.deepEqual(data.history.find((s) => s.id === id)?.matches.map((m) => m.w), winners, id + ' lost games');
+    assert.equal(new Set(data.roster.map((n) => n.toLowerCase())).size, data.roster.length);
+    for (const n of data.roster) assert.equal(currentName(data, n), n, 'an old name is back on the roster');
+    for (const s of data.history) {
+      assert.deepEqual(Archive.validateRecord(s), s, 'a record that would not load');
+      const teams = s.matches.map((m) => [...m.a, ...m.b].map((n) => n.toLowerCase()));
+      for (const n of new Set(teams.flat())) {
+        const now = currentName(data, n).toLowerCase();
+        const met = teams.some((all) => all.includes(n) && all.includes(now));
+        assert.ok(now === n || met, n + ' should have been replaced');
+      }
+    }
+  }
+  assert.ok(Object.values(seen).every((n) => n > 3), JSON.stringify(seen));
 });
 test('an open sheet closes when another phone changes what it is about', () => {
   const before = fresh();

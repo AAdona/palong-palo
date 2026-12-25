@@ -36,6 +36,14 @@ function sound(S, message = '') {
   if (!S.finished && idle) assert.ok(E.freePlayers(S).length < 4, message + ' an empty court could have been filled');
 }
 
+/* The same numbers on every run. */
+const random = (seed) => (n) => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+};
+
 test('Gelay 3-1 and Gelai 2-2 become one player with 5-3', () => {
   const d = start({ me: 'Gelai' });
   setLevel(d, 'Gelai', 'beginner');
@@ -169,8 +177,7 @@ test('a player added late by mistake under a second spelling is not pushed ahead
   assert.ok(!('Gelai' in d.S.baseline));
 });
 test('in any session, combining keeps every result and leaves everyone in one place', () => {
-  let seed = 11;
-  const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const rnd = random(11);
   let done = 0,
     refused = 0;
   for (let round = 0; round < 250; round++) {
@@ -236,10 +243,10 @@ test('the old name leads to the one that stayed, until someone new gets it', () 
   rename(d, 'Gelay', 'Angelica');
   assert.equal(currentName(d, 'Gelai'), 'Angelica', 'a rename takes the old name along');
   assert.equal(currentName(d, 'Gelay'), 'Gelay', 'a plain rename leaves no trace: the name may be for someone else');
-  combine(d, 'Angelica', 'Ana');
-  assert.deepEqual([currentName(d, 'Gelai'), currentName(d, 'Angelica')], ['Ana', 'Ana']);
+  combine(d, 'Angelica', 'Eli');
+  assert.deepEqual([currentName(d, 'Gelai'), currentName(d, 'Angelica')], ['Eli', 'Eli']);
   claim(d, 'gelai');
-  assert.deepEqual([currentName(d, 'Gelai'), currentName(d, 'Angelica')], ['Gelai', 'Ana'], 'a new player called Gelai');
+  assert.deepEqual([currentName(d, 'Gelai'), currentName(d, 'Angelica')], ['Gelai', 'Eli'], 'a new player called Gelai');
   rename(d, 'Ben', 'Angelica');
   assert.equal(currentName(d, 'Angelica'), 'Angelica');
   combine(d, 'Angelica', 'Dee');

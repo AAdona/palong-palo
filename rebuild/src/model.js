@@ -18,6 +18,7 @@ export function load(storage) {
     volume: 65,
     me: '',
     notify: false,
+    aliases: {},
   };
   const saved = storage.getItem(key);
   const data = JSON.parse(saved || storage.getItem('monday-doubles.v1') || '{}');
@@ -25,7 +26,8 @@ export function load(storage) {
   const roster = Array.isArray(data.roster)
     ? data.roster.filter((n) => typeof n === 'string' && n && (saved || data.mig === 1 || n !== 'Angel'))
     : defaults;
-  const picked = Array.isArray(data.picked) ? roster.filter((n) => data.picked.includes(n)) : roster;
+  // In the order they were picked.
+  const picked = Array.isArray(data.picked) ? [...new Set(data.picked)].filter((n) => roster.includes(n)) : roster;
   const S = E.fromLegacy(data.S);
   return {
     ...initial,
@@ -36,6 +38,12 @@ export function load(storage) {
     cloud: typeof data.cloud?.uid === 'string' ? data.cloud : null,
     roster,
     picked,
+    // Names that were combined into another. See src/names.js.
+    aliases: Object.fromEntries(
+      Object.entries(data.aliases ?? {}).filter(
+        ([n, x]) => x?.to && typeof x.to === 'string' && Number.isFinite(x.at) && !same(n, x.to),
+      ),
+    ),
     S,
     cfg: {
       ...initial.cfg,
@@ -64,7 +72,7 @@ export function newGame(d) {
 }
 /* Player levels, saved with the roster. The session in progress keeps a copy for the scheduler, which
    uses it for the next match it makes. An empty level clears it. */
-function saveLevels(d, levels) {
+export function saveLevels(d, levels) {
   d.levels = levels;
   if (d.S) d.S.levels = { ...levels };
 }
@@ -94,18 +102,6 @@ export function timeLeft(m, minutes, now) {
 export function nextMatch(S, me) {
   const match = S && me && E.locate(S, me)?.m;
   return match && !match.started ? match : null;
-}
-export function rename(d, from, to) {
-  const names = d.roster.concat(d.S ? E.allNames(d.S) : []);
-  if (!to || names.some((n) => n !== from && same(n, to)) || Archive.renameConflict(d.history, from, to))
-    throw Error('Choose a unique name to keep results separate.');
-  const replace = (n) => (n === from ? to : n);
-  d.roster = d.roster.map(replace);
-  d.picked = d.picked.map(replace);
-  if (d.S) E.renameInSession(d.S, from, to);
-  saveLevels(d, Object.fromEntries(Object.entries(d.levels).map(([n, level]) => [replace(n), level])));
-  Archive.renameInRecords(d.history, from, to);
-  d.me = replace(d.me);
 }
 export function participation(S) {
   const totals = E.allNames(S).map((name) => ({ name, total: 0, done: 0, late: S.baseline[name] > 0 }));

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import Archive from '../js/history.js';
-import { load, key, newGame, rename, setLevel, dropLevel, undoStep, applyUndo } from '../src/model.js';
+import { load, key, newGame, setLevel, dropLevel, undoStep, applyUndo } from '../src/model.js';
+import { rename } from '../src/names.js';
 
 const read = (saved) => load({ getItem: (k) => (k === key && saved ? JSON.stringify(saved) : null) });
 const RANK = { newbie: 1, beginner: 2, intermediate: 3 };
