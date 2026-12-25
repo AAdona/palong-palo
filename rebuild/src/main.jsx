@@ -18,6 +18,7 @@ import {
 import { push, pop, popTo, cut } from './stack';
 import { Context, IconButton, Mark, Screen, Toast } from './ui';
 import { watchKeyboard } from './viewport';
+import { nextTheme, switchTheme } from './themeSwitch';
 import { unlock, play, notifyTurn } from './sound';
 import { useCloud } from './useCloud';
 import Setup from './Setup';
@@ -92,8 +93,7 @@ function App() {
     }
   }, [d]);
   function setTheme(value) {
-    setMode(value);
-    document.documentElement.dataset.theme = value;
+    switchTheme(value, pressed.current?.button, setMode);
     try {
       localStorage.setItem('electric.theme', value);
     } catch {
@@ -285,6 +285,7 @@ function App() {
         cloud,
       }}
     >
+      <i className="corner" />
       <header>
         <div className="wrap row">
           <div className="brand">
@@ -311,7 +312,7 @@ function App() {
           </IconButton>
           <IconButton
             label={'Theme: ' + theme + '. Change theme'}
-            onClick={() => setTheme({ dark: 'light', light: 'system', system: 'dark' }[theme])}
+            onClick={() => setTheme(nextTheme())}
           >
             <ThemeIcon />
           </IconButton>

@@ -2446,6 +2446,41 @@ header .wrap {
   }
 }
 
+/* A new theme opens from the button that was tapped. themeSwitch.js draws the circle: until then the new
+   theme stays hidden, so it cannot flash. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  clip-path: circle(0);
+}
+.at-once *,
+.at-once *::before,
+.at-once *::after {
+  transition: none !important;
+}
+.corner {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  view-transition-name: corner;
+}
+/* Phones that cannot do that fade the surfaces instead. Not every line of text: that is too much for them. */
+.fading body {
+  transition:
+    background-color 0.3s,
+    color 0.3s !important;
+}
+.fading body * {
+  transition:
+    background-color 0.3s,
+    border-color 0.3s !important;
+}
+
 /* On paper there is no screen to fill. */
 @media print {
   html,
