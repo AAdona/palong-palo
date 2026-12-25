@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   Users,
   ClipboardList,
@@ -10,9 +10,8 @@ import {
   Play,
   CircleCheck,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useApp, IconButton, CourtIcon, RosterPick, Toggle, Stepper } from './ui';
-import { courtLabels, newGame } from './model';
+import { useApp, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
+import { courtLabels, newGame, pickedFirst } from './model';
 
 export function Numbers({ values, change }) {
   return (
@@ -33,10 +32,57 @@ export function Numbers({ values, change }) {
     </div>
   );
 }
+/* The list follows the selection once nobody has tapped or scrolled for a moment and no finger is down, so
+   it never moves under one. A tap that comes while the tiles are moving would hit the wrong one and does nothing. */
+const QUIET = 400;
+function useOrder({ roster, picked }) {
+  const want = pickedFirst(roster, picked),
+    [shown, setShown] = useState(want),
+    list = useRef(),
+    now = useRef({ held: 0 }).current;
+  now.want = want;
+  const settle = () => {
+    clearTimeout(now.timer);
+    if (now.held) return;
+    now.timer = setTimeout(() => {
+      now.focus = list.current.contains(document.activeElement) && document.activeElement;
+      setShown((old) => (old.join('\n') === now.want.join('\n') ? old : now.want));
+    }, QUIET);
+  };
+  useEffect(settle, [want.join('\n')]);
+  useEffect(() => {
+    const touch = (e) => {
+      if (e.type !== 'scroll') now.held = e.touches ? e.touches.length : +(e.type === 'mousedown');
+      settle();
+    };
+    // Android reports a finger that scrolls as gone, so scrolling counts too.
+    const events = ['touchstart', 'touchend', 'touchcancel', 'mousedown', 'mouseup', 'scroll'];
+    for (const name of events) addEventListener(name, touch, { capture: true, passive: true });
+    return () => {
+      for (const name of events) removeEventListener(name, touch, { capture: true });
+      clearTimeout(now.timer);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!now.ready) return void (now.ready = true);
+    // A tile that changes places in the page loses the keyboard focus.
+    if (now.focus && now.focus.isConnected) now.focus.focus({ preventScroll: true });
+    const { style } = list.current;
+    style.pointerEvents = 'none';
+    const done = setTimeout(() => (style.pointerEvents = ''), MOVE);
+    return () => {
+      clearTimeout(done);
+      style.pointerEvents = '';
+    };
+  }, [shown]);
+  // Someone who was just added or removed is right at once, only the place comes later.
+  return [list, [...shown.filter((n) => roster.includes(n)), ...want.filter((n) => !shown.includes(n))]];
+}
 export default function Setup({ saveError }) {
   const { d, act, open, confirm } = useApp();
   const { roster, picked, cfg, S } = d;
   const [labels, setLabels] = useState(cfg.labels);
+  const [list, players] = useOrder(d);
   const n = picked.length,
     count = cfg.courts,
     used = Math.min(Math.floor(n / 4), count),
@@ -105,7 +151,7 @@ export default function Setup({ saveError }) {
               onClick={() =>
                 act(
                   (a) => {
-                    a.picked = n === roster.length ? [] : [...roster];
+                    a.picked = n === roster.length ? [] : pickedFirst(a.roster, a.picked);
                   },
                   '',
                   n === roster.length ? 'leave' : 'join',
@@ -118,8 +164,8 @@ export default function Setup({ saveError }) {
               <Pencil size={17} />
             </IconButton>
           </div>
-          <motion.div layout className="picks">
-            {roster.map((name) => {
+          <div ref={list} className="picks">
+            {players.map((name) => {
               const selected = picked.includes(name);
               return (
                 <RosterPick
@@ -139,7 +185,7 @@ export default function Setup({ saveError }) {
                 />
               );
             })}
-          </motion.div>
+          </div>
           {!roster.length && <p className="empty">Add at least four players for doubles.</p>}
           <div className="picks mt-4">
             <button className="secondary" onClick={() => open('add')}>

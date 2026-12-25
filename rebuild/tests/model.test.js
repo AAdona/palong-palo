@@ -11,6 +11,7 @@ import {
   nextMatch,
   participation,
   ranking,
+  pickedFirst,
 } from '../src/model.js';
 import { rename } from '../src/names.js';
 
@@ -70,4 +71,10 @@ test('all-time places need five games, and the others wait below with their reco
   assert.deepEqual(rows.map((x) => [x.place, x.name]), [[1, 'Ana'], [2, 'Ben'], [2, 'Cy'], [4, 'Eli']]);
   assert.deepEqual(waiting.map((x) => [x.name, x.w, x.l]), [['Dee', 4, 0], ['Fay', 0, 1]]);
   assert.deepEqual(ranking([]), { rows: [], waiting: [] });
+});
+test('selected players are shown first in the order they were picked, and the roster keeps its own order', () => {
+  const roster = ['Ana', 'Ben', 'Cy', 'Dee'];
+  assert.deepEqual(pickedFirst(roster, ['Dee', 'Ben']), ['Dee', 'Ben', 'Ana', 'Cy']);
+  assert.deepEqual(pickedFirst(roster, []), roster);
+  assert.deepEqual(roster, ['Ana', 'Ben', 'Cy', 'Dee']);
 });

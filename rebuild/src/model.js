@@ -125,6 +125,8 @@ export function participation(S) {
   const base = rows.some((r) => !r.late) ? rows.filter((r) => !r.late) : rows;
   return { rows, max: base[0]?.total, min: base.at(-1)?.total };
 }
+/* The players as the setup screen shows them: the selected ones first, in the order they were picked. */
+export const pickedFirst = (roster, picked) => [...picked, ...roster.filter((n) => !picked.includes(n))];
 /* All-time places, from Archive.computeStats. Players with fewer games wait below the table. */
 export const RANKED_AFTER = 5;
 export function ranking(players) {

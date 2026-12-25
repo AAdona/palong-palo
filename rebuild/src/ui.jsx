@@ -153,9 +153,17 @@ export function LevelBars({ level }) {
     </svg>
   );
 }
+/* How long the tiles take to change places. */
+export const MOVE = 300;
 export function RosterPick({ name, level, selected, action }) {
   return (
-    <motion.button layout className="pick" aria-pressed={selected} onClick={action}>
+    <motion.button
+      layout="position"
+      transition={{ layout: { duration: MOVE / 1000, ease: [0.2, 0, 0, 1] } }}
+      className="pick"
+      aria-pressed={selected}
+      onClick={action}
+    >
       {selected ? (
         <span aria-hidden="true" className="avatar on">
           <Check size={15} strokeWidth={3.4} />

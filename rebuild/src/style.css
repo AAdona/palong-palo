@@ -759,8 +759,15 @@ dialog[data-step='back'] .pane {
   font-weight: 500;
   color: var(--muted);
 }
+/* Tiles change places: the browser must not scroll along with one of them. */
+.picks {
+  overflow-anchor: none;
+}
 .pick {
   position: relative;
+}
+.pick[aria-pressed='true'] {
+  z-index: 1;
 }
 .pick .bars {
   position: absolute;
