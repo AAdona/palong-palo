@@ -18,7 +18,7 @@ Player avatars are neutral initials, not rainbow pastels. Status is never colour
 
 The light theme (Settings → Appearance) uses the same roles in darker shades for bright halls. There is no lime in it at all: buttons, chosen options, switches, sliders, the logo and the podium are court green with white, and a game in play is a green court with white lines and white and light blue names. Only the launch and the full-screen reveal are dark, with lime, in every theme.
 
-`tests/theme.test.js` reads the colours from the stylesheet and checks 26 text pairs in each theme. All pass WCAG AA (4.5:1). The tightest are coral on a dark sheet at 5.9:1 and, in the light theme, white on a button under the mouse at 5.2:1. In the light theme, controls, the edges of text fields and focus rings are at least 3:1.
+`tests/theme.test.js` reads the colours from the stylesheet and checks 26 text pairs in each theme. All pass WCAG AA (4.5:1). The tightest are coral on a dark sheet at 5.9:1 and, in the light theme, white on a button under the mouse at 5.2:1. In the light theme, controls and the edges of text fields are at least 3:1. Focus rings are too, in both themes: they are the accent colour, except on the big green court and on messages, where that would not show.
 
 ## Type
 

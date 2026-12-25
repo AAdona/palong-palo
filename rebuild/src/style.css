@@ -234,6 +234,13 @@ button:active:not(:disabled) {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
+/* On the big green court and on a message the ring needs the colour of the text there. */
+.team button:focus-visible {
+  outline-color: var(--on-court);
+}
+.toast button:focus-visible {
+  outline-color: var(--bg);
+}
 h1:focus,
 h2:focus {
   outline: none;
