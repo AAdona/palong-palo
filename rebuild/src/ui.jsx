@@ -144,13 +144,19 @@ export function Toggle({ on, label, action }) {
     </button>
   );
 }
-/* For `onFocus`: typing replaces what is in the field. Twice, because Safari puts the cursor where the field
-   was tapped right after the first time. */
-export function selectAll({ target }) {
-  const { value } = target;
-  target.select();
-  setTimeout(() => target.value === value && target.setSelectionRange(0, value.length));
-}
+/* For a field with a number in it: typing replaces the number, because it is selected when the field is
+   entered. Safari then still puts the cursor where the finger or the mouse was, so it is selected again once
+   the tap is over, unless something was typed by then. In a field that was entered already, a tap places the
+   cursor as usual. */
+let entering = false;
+export const replaceable = {
+  onFocus: ({ target }) => target.select(),
+  onPointerDown: ({ target }) => (entering = target !== document.activeElement),
+  onInput: () => (entering = false),
+  onClick({ target }) {
+    setTimeout(() => entering && target.selectionStart === target.selectionEnd && target.select());
+  },
+};
 /* Shows the number between − and +. A field to type it in can take its place. */
 export function Stepper({ value, min, max, change, label, children }) {
   return (

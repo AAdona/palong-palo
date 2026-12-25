@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { amount, compute, set, LIMITS } from '../js/fees';
 import { whoPays } from './model';
-import { useApp, Stepper, selectAll } from './ui';
+import { useApp, Stepper, replaceable } from './ui';
 
 export const peso = (n) =>
   '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -42,7 +42,7 @@ export default function Fees() {
       maxLength={12}
       aria-invalid={amount(typed[key] ?? '') === null}
       value={typed[key] ?? peso(fees[key])}
-      onFocus={selectAll}
+      {...replaceable}
       onChange={(e) => type(key, e.target.value.replace(/[^\d.,₱ ]/g, ''))}
       onBlur={() => amount(typed[key] ?? '') !== null && done(key)}
       onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}

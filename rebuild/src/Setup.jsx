@@ -9,7 +9,7 @@ import {
   Armchair,
   Play,
 } from 'lucide-react';
-import { useApp, Screen, Box, Tabs, IconButton, CourtIcon, RosterPick, Toggle, Stepper, selectAll, MOVE } from './ui';
+import { useApp, Screen, Box, Tabs, IconButton, CourtIcon, RosterPick, Toggle, Stepper, replaceable, MOVE } from './ui';
 import { Artwork } from './Artwork';
 import { courtLabels, newGame, pickedFirst } from './model';
 
@@ -24,7 +24,7 @@ export function Numbers({ values, change }) {
             inputMode="numeric"
             value={value}
             maxLength={2}
-            onFocus={selectAll}
+            {...replaceable}
             onChange={(e) => change(values.map((v, j) => (j === i ? e.target.value.replace(/\D/g, '') : v)))}
           />
         </label>
