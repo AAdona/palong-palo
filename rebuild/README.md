@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Run `npm test` for the scheduling, archive, migration, timer, scoring and dashboard tests.
+Open the URL printed by Vite. Run `npm test` for the scheduling, combining, sync, migration, timer, scoring, dashboard and color tests.
 
 For an installable production preview run
 
@@ -25,19 +25,19 @@ Serve `dist/` at the root of its own origin. The live site is built by Vercel fr
 
 ## Courtside
 
-1. Select four or more players, or use **Paste list** for a chat list. The pencil edits the permanent roster. Court numbers must be unique from 1 to 99.
+1. Select four or more players, or use **Paste list** for a chat list. Selected players move to the top, in the order you picked them, as soon as you stop tapping. The pencil edits the permanent roster. If one person is in it under two names, use **Combine with…** in the player's rename sheet, or rename one to the other: their games, wins and losses become one record. Court numbers must be unique from 1 to 99.
 2. Optional: give players a level (Newbie, Beginner or Intermediate) with **Set player levels**, when adding them, or in **Players** during a session. **Match by level** in setup decides what levels do: *Even teams* makes both teams as equal as it can, *Similar levels* puts the same level on a court, *Off* ignores them. Levels are a preference. A player without a level counts as the average of the others on that court. Games played and rest still decide who is next, and in small groups partners still rotate. A change applies to matches made after it.
 3. Choose one to five courts. If you want a countdown, enable **Match timer** and adjust the minutes. The default is 15. Start the session.
 4. Tap an assigned name before the game to rest, swap or mark someone out. **Players** also supports late arrivals and returning players. Tap a player in that list for teammate history.
-5. Every court is one row on the live screen: its number, the four players on their sides, and one button. Tap **▶** (Start game) when play begins; the row turns lime and a clock runs from the saved start time. Tap the **trophy** to pick the winner, which advances play. Tap the court number for the full court, where **Score** adds optional point controls. Neither points nor time selects a winner. When the engine makes new matches, a short reveal shows them; tap to skip, or choose Compact or Off in Settings → Match reveal.
+5. Every court is one row on the live screen: its number, the four players on their sides, and one button. Tap **▶** (Start game) when play begins; the row lights up and a clock runs from the saved start time. Tap the **trophy** to pick the winner, which advances play. Tap the court number for the full court, where **Score** adds optional point controls. Neither points nor time selects a winner. When the engine makes new matches, a short reveal shows them; tap to skip, or choose Compact or Off in Settings → Match reveal.
 6. Tap a name during play to correct who played. Tap a completed game under **Played** to correct players or change a result. Clearing a winner requires the original players and court to be available.
 7. Use **Finish session** for the podium, awards and copyable recap. Unstarted assignments are dropped. Remaining games can still be scored. **Back to games** resumes rotation.
 
-Use the header speaker for mute and the gear for volume, appearance and personal alerts. **My player on this device** enables a distinct turn chime. Browser notifications are opt-in and depend on device support and permission. The app must be running on the device managing the session. There are no accounts, remote updates or cross-device push messages. Mute also silences vibration. Mobile browsers may suppress audio or vibration. Visual labels, the turn banner and messages remain available.
+Use the header speaker for mute and the gear for volume, appearance and personal alerts. **My player on this device** enables a distinct turn chime. Browser notifications are opt-in and depend on device support and permission. The app must be running on the device managing the session. Other devices get no push messages. Mute also silences vibration. Mobile browsers may suppress audio or vibration. Visual labels, the turn banner and messages remain available.
 
 ## Data
 
-The original storage keys are read once if available on the same origin. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. For another phone, browser or port, use **Saved results → Save backup** and **Import backup**. Protect these files because they contain player names.
+The original storage keys are read once if available on the same origin. Saves go to `palong-palo.electric.v1` and `electric.theme`. Host, scheme and port determine which data is visible. There are no backup files. To keep a copy, or to use the same data on another phone or browser, sign in with Google. Signed out, clearing the browser's data deletes everything.
 
 ### Google account (optional)
 
@@ -49,17 +49,23 @@ Signing in from **Settings** keeps the players, levels, lineup, current session 
 - Copy `.env.example` to `.env.local` and fill in the web app settings from the Firebase console. Without them, sign-in is hidden. The live site reads the same four values from `.env.production`; they are public settings, not secrets. A new address must be added under **Authentication > Settings > Authorized domains**. `vercel.json` allows the project's `firebaseapp.com` address.
 - `npm run test:rules` checks who can open what. It needs Java and the Firebase CLI, and never touches the live database.
 
-The version 1 JSON format preserves the roster, player levels, teams and winners. Older versions of the app ignore the levels. On import, a level already set on this device wins. An imported session with the same ID replaces a saved copy only if it has more recorded games. The full current session, timer and optional points stay in browser storage. Point totals and countdowns are outside the original archive format. Back up before clearing browser data.
+### Standings and combined players
+
+**Standings** in the header are calculated from the saved games each time. Totals are never stored, so they cannot disagree with the games. Players need five games to be ranked; the others are listed under *Not ranked yet*. Clearing past results cannot be undone, and also clears them from the Google account when signed in.
+
+Combining two players rewrites the name in the games (`src/names.js`). It is refused when both names played in the same game, because then they are two people. The old name is remembered as `aliases` in the saved data, so a phone that was offline cannot bring it back or split the results again. Versions of the app from before this ignore `aliases`.
 
 ## Change the design or rules
 
 The design system, motion rules and component list are in [docs/DESIGN.md](docs/DESIGN.md).
 
 
-- **Colors** live at the top of `src/style.css`. Edit the dark, light and system-light blocks together. The main accent uses `--lime` and `--accent`. The shuttle illustration is in `src/Artwork.jsx`.
+- **Colors** live at the top of `src/style.css`. Edit the dark, light and system-light blocks together. `--fill` is for buttons and whatever is chosen, `--accent` for text, icons and focus rings. Both are lime in the dark theme and court green in the light one, so never use `--lime` in a rule: it glares on white. `tests/theme.test.js` checks this, the contrast, and that both light blocks are the same. The shuttle illustration is in `src/Artwork.jsx`. `src/themeSwitch.js` animates the change of theme.
+- **Layout** is `Screen` in `src/ui.jsx`. The app is exactly as high as the visible screen (`100dvh`) and the page never scrolls: the header and the bar at the bottom stay, only the middle moves. `src/viewport.js` makes room for the on-screen keyboard.
+- **Sheets** are a stack (`src/stack.js`), so an action never closes the sheet it was made in. In `src/main.jsx`, `act()` and `edit()` take what to do afterwards: stay, go back, or close everything when the screen changes.
 - **Rotation** lives in `js/engine.js`. Adjust `WEIGHTS`, `ranking`, `pickOne` and `pickMany` there. Each open court holds at most one assignment. Free players exclude all queued and playing participants. Ranking uses assigned games plus the late-entry adjustment, rest measured in match sequence numbers and small random variation. Balanced selection considers up to seven candidates for one court. Two courts optimize the top eight together. Larger batches fill sequentially. Fresh Partners considers all free players and stays on until Total Shuffle. Total Shuffle ignores past pairings for that shuffle only. Winners never receive scheduling priority. Player levels add `l` per step of difference (`levelCost`); with *Off*, or when nobody has a level, matches are exactly what they were without it.
 - **Timer and points** are in `src/model.js` and `src/Live.jsx`. The setup default is in `src/Setup.jsx`. Keep winner selection independent of these controls to preserve the original workflow.
-- **Stats and backup** use `js/history.js` and `src/Sheets.jsx`. All-time rankings require five games. The best all-time duo needs three games together.
+- **Stats and standings** use `js/history.js`, `ranking` in `src/model.js` and `src/Sheets.jsx`. All-time rankings require five games. The best all-time duo needs three games together.
 - **Performance and accessibility** use lazy-loaded live views and dialogs, native modal focus handling, motion preferences and transform-based animation. Production precaching is generated from the built assets by `scripts/offline.js`.
 
 ## Sound sources and licenses

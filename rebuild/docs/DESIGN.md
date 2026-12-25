@@ -1,6 +1,6 @@
 # Palong Palo · Electric Arena
 
-The design system and motion language for the live session app. Chosen from three explored directions (Electric Arena, Courtside Elite, Smash Mode). Arena won: it suits dark sports halls, and lime is the one signal the organizer learns to look for.
+The design system and motion language for the live session app. Chosen from three explored directions (Electric Arena, Courtside Elite, Smash Mode). Arena won: it suits dark sports halls, and lime is the one signal the organizer learns to look for. On a white page lime glares, so in the light theme court green does that job.
 
 ## The one rule
 
@@ -8,7 +8,7 @@ The design system and motion language for the live session app. Chosen from thre
 
 | Colour | Token | Means |
 | --- | --- | --- |
-| Lime `#C8FF32` | `--lime`, `--accent` | Live, or tap this. A game in play, the primary button, team A in the reveal. |
+| Lime `#C8FF32`. Light theme: court green `#3B6300` | `--fill`, `--accent` | Live, or tap this. A game in play, the primary button, whatever is chosen, team A in the reveal. |
 | Cyan `#38D9FF` | `--cool` | Team B. Always the right-hand side of a court. |
 | Amber `#FFB547` | `--hot` | Waiting on you. A court whose match is ready but not started, a timer that ran out, a player who is away. |
 | Coral `#FF5C65` | `--error` | Errors only. Never a team, never decoration. |
@@ -16,7 +16,9 @@ The design system and motion language for the live session app. Chosen from thre
 
 Player avatars are neutral initials, not rainbow pastels. Status is never colour alone: every court row has a word (LIVE, READY, WAIT, SHUT), and every player row in Players says *Playing · Court 3*, *Up next · Court 5*, *Resting* or *Away*, with a dot whose shape differs.
 
-The light theme (Settings → Appearance) uses the same roles in darker shades for bright halls. The 15 text pairs checked all pass WCAG AA. The tightest are light-mode cyan names on the court at 4.9:1 and dark-mode coral at 5.9:1.
+The light theme (Settings → Appearance) uses the same roles in darker shades for bright halls. There is no lime in it at all: buttons, chosen options, switches, sliders, the logo and the podium are court green with white, and a game in play is a green court with white lines and white and light blue names. Only the launch and the full-screen reveal are dark, with lime, in every theme.
+
+`tests/theme.test.js` reads the colours from the stylesheet and checks 26 text pairs in each theme. All pass WCAG AA (4.5:1). The tightest are coral on a dark sheet at 5.9:1 and, in the light theme, white on a button under the mouse at 5.2:1. In the light theme, controls, the edges of text fields and focus rings are at least 3:1.
 
 ## Type
 
@@ -28,8 +30,9 @@ The light theme (Settings → Appearance) uses the same roles in darker shades f
 
 Everything is at the top of `src/style.css`:
 
-- **Colour:** dark, light and system-light blocks.
-- **Court surfaces:** `--court`, `--court-line`, `--court-next`, `--court-next-line`.
+- **Colour:** dark, light and system-light blocks. The two light blocks must be the same.
+- **Fills:** `--fill`, `--on-fill`, `--fill-hover` for buttons and whatever is chosen; `--thumb`, `--off`, `--rim` for switches and the edges of text fields. A rule never names `--lime`, so that each theme can choose.
+- **Court surfaces:** `--court`, `--court-line`, `--court-next`, `--court-next-line`, and the names on a court in play: `--live-a`, `--live-b`, `--live-mine`.
 - **Motion:**
 
 | Token | Value | Used for |
@@ -38,9 +41,29 @@ Everything is at the top of `src/style.css`:
 | `--t-micro` | 160 ms | Toggles, chips |
 | `--t-layout` | 280 ms | Court state colour changes, list moves |
 | `--t-screen` | 340 ms | Screen changes |
+| `MOVE` in `src/Setup.jsx` | 300 ms | Picked players moving to the top |
+| `OPEN` in `src/themeSwitch.js` | 400 ms | A new theme opening from the tapped button |
 | Signature | 600–1200 ms | Launch, reveal |
 | `--ease-out` | `cubic-bezier(.16,1,.3,1)` | Everything that arrives |
 | `--ease-snap` | `cubic-bezier(.3,1.5,.5,1)` | Impacts (the VS stamp) |
+
+## Layout
+
+The app is as high as the visible screen (`100dvh`, less than `100vh` while a phone shows its address bar) and the page itself never scrolls. Every screen is a `Screen` (`src/ui.jsx`): the header stays at the top, the main action or the tabs stay at the bottom, and only the middle scrolls. It starts at the top when the screen changes.
+
+- While someone types, `src/viewport.js` shrinks the app to the part above the on-screen keyboard. It does nothing while the page is zoomed in, so people can still pan.
+- Below 500 px of height (a phone on its side) the header and the bar are slimmer.
+- On paper everything prints, not just the visible part.
+
+## Sheets
+
+Sheets are a stack (`src/stack.js`). An action never closes the sheet it was made in.
+
+- Lists (roster, players, courts, settings, standings) stay open after a change.
+- A single step (rename, confirm, swap, pick a winner) goes back to where it was opened, at the same scroll position. Covered sheets stay mounted, so nothing that was typed is lost.
+- *Back* appears when there is a sheet underneath. X, Escape and a tap outside close all of them.
+- Starting, finishing or discarding a session changes the screen, so that closes everything.
+- If another phone removes the subject of a sheet, that sheet and the ones on top of it close.
 
 ## Signature components
 
@@ -53,7 +76,9 @@ Everything is at the top of `src/style.css`:
 | **Launch** | `src/Launch.jsx` | Court lines draw, a shuttle flies a clear (a true quadratic arc, nose along its path) with a lime trail, and the wordmark lands. |
 | **Box score** | `src/Live.jsx` (`Podium`) | The session recap's totals count up from 0 to the real figure. |
 | **Bench** | `.bench` | Resting players as compact pills showing their games played. Players fly between bench and court via shared layout ids. |
-| **Win sweep** | `.sweep` | A lime band crosses the court row when a winner is recorded. |
+| **Win sweep** | `.sweep` | A band in the accent colour crosses the court row when a winner is recorded. |
+| **Picked first** (`useOrder`) | `src/Setup.jsx` | Picked players slide to the top of the setup list, in the order they were picked. Only what is shown changes, never the saved roster. |
+| **Standings** (`AllTime`) | `src/Sheets.jsx` | Everyone with five games, ranked; the others under *Not ranked yet* with their wins and losses. |
 | **Google account** | `src/Sheets.jsx` (`Account`) | First in Settings. Status is an icon plus words: neutral when synced, amber when waiting or needing an answer, coral only when syncing failed. |
 | **Level bars** | `src/ui.jsx` (`LevelBars`) | One to three bars for Newbie, Beginner, Intermediate. Always neutral, never lime, and always written out in words beside the control. Shown in setup, *Edit roster* and *Players* only, never on the courts or the recap. |
 | **Countdown** | `CourtRow` | With a match length set, the row counts down, turns amber at *Time*, and chimes once when it reaches zero. |
@@ -65,7 +90,9 @@ Everything is at the top of `src/style.css`:
    - The reveal closes on any tap and on its own after 2.3 s plus 0.16 s per match (about 3.1 s for a 5-court start).
    - The launch closes on any tap, plays at most once per browser session, and lasts about 1.35 s.
    - *Undo* cancels a reveal, and the Undo toast sits above it. After the toast goes, the Undo button on the live screen still takes back the last game action. Opening a sheet or changing a setting does not use it up.
-   - *Players* and *Courts & session* stay open after each change and confirm it inside the sheet, with Undo.
+   - Sheets stay open after each change and confirm it inside the sheet, with Undo.
+   - A list never moves under a finger. Picked players move 400 ms after the last tap, and not while a finger is down or the list scrolls.
+   - A new theme opens from the button that was tapped. A tap in the meantime ends the animation and still counts. Phones that cannot do this fade the surfaces instead.
    - A second tap within 0.7 s of *Start game* is ignored, so a double tap can't open the winner sheet.
 3. **Three reveal modes** (Settings → Match reveal):
    - *Full*, the default.
@@ -78,6 +105,7 @@ Everything is at the top of `src/style.css`:
    - Framer Motion drops transforms (`MotionConfig reducedMotion="user"`).
    - The global CSS rule removes keyframe animations, confetti and the shuttle.
    - The count-up shows the final figure straight away.
+   - Picked players and a new theme are in place at once.
    - Screen readers hear each reveal through a live region that is always mounted.
 5. **Cheap to run:**
    - Movement uses transform and opacity. The one exception is the glow on a READY court's Start button, which animates box-shadow for three beats and then stops.
@@ -88,9 +116,8 @@ Everything is at the top of `src/style.css`:
 
 ## What the redesign did not change
 
-- **The scheduling engine** (`js/`): not a single line (`git diff 80dee77 -- rebuild/js` is empty).
-- **The offline worker** (`scripts/`): unchanged.
-- **Storage keys, backup format, migration.**
+- **The scheduling engine** (`js/engine.js`). Player levels were added to it later; with *Off*, matches are exactly what they were.
+- **Storage keys and migration.** Backup files were removed later: Standings took their place, and a Google account keeps the copy.
 - **Every feature of the rebuild** is still reachable:
   - Scoring and the full court are in the court sheet (tap a court number).
   - Open/close per court moved to *Courts & session*.
@@ -105,6 +132,7 @@ Everything is at the top of `src/style.css`:
   - The court clock column grows for hour-long games (1:12:08).
   - The setup title keeps a background-coloured halo where it crosses the shuttle artwork.
   - Left: at 160% text the wordmark is cut at the right edge rather than overlapping the header buttons.
+  - At 200% with the fixed layout: every control can still be reached, and the buttons in the bottom bar wrap. The labels of the four counts are cut.
 - **Page zoom:** newer Android Chrome applies the system font size as page zoom, which narrows the page (150% on a 390 phone is 260 CSS px).
   - Checked at 260 px wide: the roster uses two columns below 540 px.
   - Below 280 px the header swaps the wordmark for the logo mark.
@@ -121,11 +149,13 @@ Everything is at the top of `src/style.css`:
 
 `tests/undo.test.js` covers Undo, and checks that no animation in `style.css` shares a name with one of Tailwind's, which would silently replace it.
 
-`npm test`: 109 tests, all passing.
+`tests/names.test.js` and `tests/sync.test.js` cover combining players, also with a phone that was offline. `tests/stack.test.js` covers the sheets and `tests/theme.test.js` the colours.
+
+`npm test`: 152 tests, all passing.
 
 ## Screens
 
-`docs/screens/` holds before and after captures:
+`docs/screens/` holds before and after captures of the redesign. They are older than the green light theme and the fixed bar at the bottom:
 
 - **Before:** `before-shipped-live390.jpg`, the shipped app with 30 players on 5 courts. About 2.5 courts fit on one screen.
 - **After, live view:** `after-live390.png` (the same scenario, all five courts and the counts on one screen), `after-timers390.png` (15-minute games, one over time), `after-light390.png`, `after-w320.png`, `after-w768.png`, `after-w1280.png`.
