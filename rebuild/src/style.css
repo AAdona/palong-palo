@@ -2741,7 +2741,8 @@ header .wrap {
 /* How many pairs have met is in Stats too. */
 @media (min-width: 801px) and (max-height: 680px) {
   .coverage,
-  .rest progress {
+  .rest progress,
+  .podium svg {
     display: none;
   }
 }
