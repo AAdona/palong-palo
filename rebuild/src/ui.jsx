@@ -13,7 +13,8 @@ export function Mark() {
     </svg>
   );
 }
-/* One screen of the app: only the middle scrolls, and `bar` stays under it. */
+/* One screen of the app. The page fills the middle, and `bar` stays under it. Only long lists scroll, in
+   their own box: the middle itself does when the screen is too low for the page. */
 let shown = false;
 export function Screen({ bar, children }) {
   const { d, saveError } = useApp(),
@@ -53,6 +54,49 @@ export function Screen({ bar, children }) {
         </div>
       )}
     </>
+  );
+}
+/* A list that can be longer than its place. Then it scrolls, and fades out at the bottom while there is more.
+   As long as it fits nothing is cut off, so that a name can fly from one list to another. */
+function fit(el) {
+  // Not scrollHeight: that counts what is still flying in.
+  const end = Math.max(0, ...Array.from(el.children, (e) => e.offsetTop + e.offsetHeight));
+  el.toggleAttribute('data-scrolls', end > el.clientHeight);
+  el.toggleAttribute('data-more', end > el.scrollTop + el.clientHeight + 4);
+}
+export function Box({ ref, className, children }) {
+  const own = useRef(),
+    box = ref ?? own;
+  useLayoutEffect(() => fit(box.current));
+  useEffect(() => {
+    const el = box.current,
+      look = () => fit(el),
+      size = new ResizeObserver(look);
+    size.observe(el);
+    el.addEventListener('scroll', look, { passive: true });
+    return () => {
+      size.disconnect();
+      el.removeEventListener('scroll', look);
+    };
+  }, []);
+  return (
+    <motion.div layoutScroll ref={box} className={'box ' + className}>
+      {children}
+    </motion.div>
+  );
+}
+/* Parts of a page that are next to each other on a wide screen. On a phone these choose which one is shown:
+   the page gives the others the class `off`. */
+export function Tabs({ value, change, items }) {
+  return (
+    <div className="tabs" role="group" aria-label="Show">
+      {items.map(([v, text, count]) => (
+        <button key={v} aria-pressed={v === value} onClick={() => change(v)}>
+          {text}
+          {count !== undefined && <small>{count}</small>}
+        </button>
+      ))}
+    </div>
   );
 }
 export function IconButton({ label, children, className = '', ...props }) {
@@ -128,8 +172,9 @@ export function Toast() {
     )
   );
 }
-/* One window for every sheet. The newest is shown; the ones it was opened from wait underneath. */
-export function Dialog({ title, children }) {
+/* One window for every sheet. The newest is shown; the ones it was opened from wait underneath.
+   A `full` one is a page of its own on a phone, exactly as high as the screen. */
+export function Dialog({ title, full, children }) {
   const { close, back, stack, error } = useApp(),
     dialog = useRef(),
     heading = useRef(),
@@ -152,6 +197,7 @@ export function Dialog({ title, children }) {
   return (
     <dialog
       ref={dialog}
+      className={full ? 'full' : ''}
       onCancel={(e) => {
         e.preventDefault();
         close();

@@ -17,6 +17,7 @@ import {
   CloudAlert,
   RefreshCw,
   Combine,
+  CircleCheck,
 } from 'lucide-react';
 
 import * as E from '../js/engine';
@@ -36,7 +37,7 @@ import {
 } from './model';
 import { tally, met, whyNot, combine, rename, claim, currentName } from './names';
 import { Numbers } from './Setup';
-import { Standings, Court } from './Live';
+import { Standings, Court, Games, Finish } from './Live';
 import { play } from './sound';
 
 /* A phone's own picker, behind a small button. The level itself is written beside the name. */
@@ -636,6 +637,11 @@ function Courts() {
           )}
         </>
       )}
+      {!S.finished && (
+        <div className="mt-5">
+          <Finish />
+        </div>
+      )}
       <button
         className="list mt-4"
         onClick={() =>
@@ -709,6 +715,17 @@ function Stats() {
       <button className="secondary mt-4" onClick={() => open('history')}>
         All-time standings
       </button>
+    </>
+  );
+}
+function SessionStandings() {
+  const { S } = useApp();
+  return (
+    <>
+      <Standings rows={E.wrapUp(S).rows} />
+      <div className="mt-5">
+        <Finish />
+      </div>
     </>
   );
 }
@@ -931,7 +948,7 @@ function ChooseAccount() {
   );
 }
 function Settings() {
-  const { d, S, act, theme, setTheme, fail } = useApp();
+  const { d, S, act, theme, setTheme, fail, saveError } = useApp();
   const names = [...new Set([...(S ? E.allNames(S) : []), ...d.roster])];
   const update = (patch) => act((a) => Object.assign(a, patch), '', patch.volume === undefined ? 'tap' : null);
   async function notifications() {
@@ -1016,6 +1033,11 @@ function Settings() {
           <Toggle label="Browser notifications" on={d.notify} action={notifications} />
         </div>
       )}
+      {!saveError && !d.readError && (
+        <p className="foot">
+          <CircleCheck size={15} /> Changes saved on this device
+        </p>
+      )}
     </>
   );
 }
@@ -1056,36 +1078,38 @@ function ShuffleMatches() {
     </>
   );
 }
-/* Every sheet: its title, and what it shows. */
+/* Every sheet: its title, what it shows, and whether it is a page of its own on a phone. The others are one
+   short step and stay near the thumb. */
 const all = {
-  settings: ['Settings', Settings],
+  settings: ['Settings', Settings, true],
   session: ['Which session?', ChooseSession],
   account: ['Different account', ChooseAccount],
-  history: ['All-time standings', AllTime],
-  players: ['Players', Players],
-  roster: ['Edit roster', Roster],
+  history: ['All-time standings', AllTime, true],
+  players: ['Players', Players, true],
+  roster: ['Edit roster', Roster, true],
   paste: ['Paste a list', Paste],
   add: ['Add player', NameForm],
   rename: ['Rename player', ({ name }) => <NameForm from={name} />],
   combine: [({ name }) => 'Combine ' + name + ' with…', CombineWith],
   merge: ['Combine players', CombinePlayers],
-  courts: ['Courts & session', Courts],
+  courts: ['Courts & session', Courts, true],
   court: [({ slot }, S) => 'Court ' + E.courtLabel(S, slot), ({ slot }) => <Court slot={slot} detail />],
-  stats: ['Game stats', Stats],
+  stats: ['Game stats', Stats, true],
+  games: ['Games played', Games, true],
   details: [({ name }) => name, Detail],
   result: ['Winner', Result],
   fix: ['Correct players', Fix],
   swap: [({ name }) => name, Swap],
-  standings: ['This session', () => <Standings rows={E.wrapUp(useApp().S).rows} />],
+  standings: ['This session', SessionStandings, true],
   confirm: [({ title }) => title, Confirm],
   shuffle: ['Shuffle matches', ShuffleMatches],
 };
 export default function Sheets() {
   const { stack, S } = useApp(),
     top = stack.at(-1),
-    [title] = all[top.type];
+    [title, , full] = all[top.type];
   return (
-    <Dialog title={typeof title === 'string' ? title : title(top, S)}>
+    <Dialog title={typeof title === 'string' ? title : title(top, S)} full={full}>
       {/* The sheets underneath stay as they are, with what was typed in them. */}
       {stack.map(({ uid, type, ...about }) => {
         const Body = all[type][1];

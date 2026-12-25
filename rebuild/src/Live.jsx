@@ -6,6 +6,7 @@ import {
   Trophy,
   Users,
   ChartNoAxesColumn,
+  ListChecks,
   Play,
   Flag,
   Armchair,
@@ -20,7 +21,7 @@ import {
 import * as E from '../js/engine';
 import { timeLeft, score, sides, glance, elapsed, clockText, waitingOnYou, tapIsEcho } from './model';
 import { play } from './sound';
-import { useApp, Screen, Mark, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
+import { useApp, Screen, Box, Tabs, Mark, Avatar, Stepper, Confetti, IconButton, CourtIcon, CountUp } from './ui';
 
 function Shuttle() {
   const field = useRef();
@@ -389,31 +390,55 @@ function CourtRow({ slot, now, index }) {
     </motion.article>
   );
 }
-function Results() {
-  const { S, open } = useApp();
+/* Completed games, the newest first. On a phone they have a window of their own. */
+export function Games() {
+  const { S, open } = useApp(),
+    games = E.finished(S).reverse();
+  if (!games.length) return <p>Completed games will appear here.</p>;
+  return games.map((m) => (
+    <button key={m.id} className="list result" onClick={() => open('result', { id: m.id })}>
+      <small>Court {E.courtLabel(S, m.c)}</small>
+      <span>
+        {sides.map((side) => (
+          <span className={side === m.winner ? 'won' : ''} key={side}>
+            {side === m.winner && <Trophy size={15} />} {m[side].join(' + ')} {m.points && ' · ' + m.points[side]}
+          </span>
+        ))}
+      </span>
+      <ChevronRight />
+    </button>
+  ));
+}
+function Played({ off = '' }) {
+  const { S } = useApp();
   return (
-    <section className="panel mt-5">
-      <h2 className="mb-3">
+    <section className={'panel played' + off}>
+      <h2>
         <Trophy /> Played <span className="counter">{E.finished(S).length}</span>
       </h2>
-      {!E.finished(S).length && <p>Completed games will appear here.</p>}
-      {E.finished(S)
-        .reverse()
-        .map((m) => (
-          <button key={m.id} className="list result" onClick={() => open('result', { id: m.id })}>
-            <small>Court {E.courtLabel(S, m.c)}</small>
-            <span>
-              {sides.map((side) => (
-                <span className={side === m.winner ? 'won' : ''} key={side}>
-                  {side === m.winner && <Trophy size={15} />} {m[side].join(' + ')}{' '}
-                  {m.points && ' · ' + m.points[side]}
-                </span>
-              ))}
-            </span>
-            <ChevronRight />
-          </button>
-        ))}
+      <Box className="inner">
+        <Games />
+      </Box>
     </section>
+  );
+}
+/* Ends the session and shows the podium. */
+export function Finish() {
+  const { edit, confirm } = useApp();
+  return (
+    <button
+      className="secondary w-full"
+      onClick={() =>
+        confirm(
+          'Finish session?',
+          'Up next matches will be dropped. You can still log winners for games in progress.',
+          'Finish session',
+          () => edit(E.finishSession, 'Session finished', 'end'),
+        )
+      }
+    >
+      <Flag /> Finish session and see podium
+    </button>
   );
 }
 export function Standings({ rows }) {
@@ -423,7 +448,7 @@ export function Standings({ rows }) {
         <b>{p.place ?? i + 1}</b>
         <Avatar name={p.name} />
         <strong className="mr-auto">{p.name}</strong>
-        <span>
+        <span className="whitespace-nowrap">
           {p.w}W · {p.l}L
         </span>
         <b>{p.pct}%</b>
@@ -435,8 +460,13 @@ export function Standings({ rows }) {
 }
 function Podium() {
   const { S, edit, open, message, fail } = useApp(),
+    [tab, setTab] = useState('podium'),
     w = E.wrapUp(S),
     a = w.awards;
+  // Games that were still going when the session was finished. Their winners are picked here.
+  const slots = S.courts.map((c, i) => i + 1).filter((slot) => E.pendingOn(S, slot)),
+    now = useNow(slots.length > 0);
+  const off = (part) => (part === tab ? '' : ' off');
   const awards = [
     ['Best duo', a.duo?.names.join(' + '), a.duo?.w + ' wins'],
     ['Hot streak', a.streak?.who.map((x) => x.name).join(', '), a.streak?.value + ' wins'],
@@ -486,94 +516,116 @@ function Podium() {
       }
     >
       <Confetti />
-      <div className="intro">
-        <div>
+      <div className="recap">
+        <div className="intro">
           <h1 tabIndex={-1}>
             Session recap<span>.</span>
           </h1>
         </div>
-      </div>
-      <dl className="boxscore mb-5">
-        {[
-          ['Games', w.games],
-          ['Players', w.players],
-          w.minutes ? ['Minutes', w.minutes] : null,
-          ['Pairs met', w.pairMet, '/' + w.pairTotal],
-          ['Opponents faced', w.oppPct, '%'],
-        ]
-          .filter(Boolean)
-          .map(([k, v, tail = ''], i) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>
-                <CountUp value={v} delay={0.15 + i * 0.08} />
-                {tail && <small aria-hidden="true">{tail}</small>}
-              </dd>
-            </div>
-          ))}
-      </dl>
-      <div className="courts mb-5">
-        {S.courts.map((c, i) => E.pendingOn(S, i + 1) && <Court key={i} slot={i + 1} />)}
-      </div>
-      {!!w.games && (
-        <div className="podium">
-          {w.podium.map((p, i) => (
-            <div key={p.name} style={{ order: [2, 1, 3][i] }}>
-              {p.place === 1 && <Crown />}
-              <strong>{p.name}</strong>
-              <span>
-                {p.w}W · {p.l}L
-              </span>
-              <b>{p.place}</b>
-            </div>
-          ))}
-        </div>
-      )}
-      {w.tiedAtTop > 1 && <p>{w.tiedAtTop} players share first place.</p>}
-      <div className="courts">
-        <section className="panel">
-          <h2 className="mb-4">Standings</h2>
-          <Standings rows={w.rows} />
-        </section>
-        <section className="panel">
-          <h2 className="mb-4">Awards</h2>
-          {!w.games && <p>Log winners to earn awards.</p>}
-          {awards.map(
-            ([title, name, value]) =>
-              name && (
-                <div className="list" key={title}>
-                  <div className="mr-auto">
-                    <small>{title}</small>
-                    <b>{name}</b>
-                  </div>
-                  {value}
+        <Tabs
+          value={tab}
+          change={setTab}
+          items={[
+            ['podium', 'Podium'],
+            ['ranks', 'Standings'],
+            ['awards', 'Awards'],
+            ['games', 'Games'],
+          ]}
+        />
+        {slots.length > 0 && (
+          <Box className={'rows' + off('podium')}>
+            {slots.map((slot, i) => (
+              <CourtRow key={slot} slot={slot} now={now} index={i} />
+            ))}
+          </Box>
+        )}
+        <div className={'winners' + off('podium')}>
+          {w.tiedAtTop > 1 && <p>{w.tiedAtTop} players share first place.</p>}
+          {w.games ? (
+            <div className="podium">
+              {w.podium.map((p, i) => (
+                <div key={p.name} style={{ order: [2, 1, 3][i] }}>
+                  {p.place === 1 && <Crown />}
+                  <strong>{p.name}</strong>
+                  <span>
+                    {p.w}W · {p.l}L
+                  </span>
+                  <b>{p.place}</b>
                 </div>
-              ),
+              ))}
+            </div>
+          ) : (
+            <p className="empty">No winners were picked in this session.</p>
           )}
+        </div>
+        <dl className={'boxscore' + off('podium')}>
+          {[
+            ['Games', w.games],
+            ['Players', w.players],
+            w.minutes ? ['Minutes', w.minutes] : null,
+            ['Pairs met', w.pairMet, '/' + w.pairTotal],
+            ['Opponents faced', w.oppPct, '%'],
+          ]
+            .filter(Boolean)
+            .map(([k, v, tail = ''], i) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>
+                  <CountUp value={v} delay={0.15 + i * 0.08} />
+                  {tail && <small aria-hidden="true">{tail}</small>}
+                </dd>
+              </div>
+            ))}
+        </dl>
+        <section className={'panel ranks' + off('ranks')}>
+          <h2>Standings</h2>
+          <Box className="inner">
+            <Standings rows={w.rows} />
+          </Box>
         </section>
+        <section className={'panel awards' + off('awards')}>
+          <h2>Awards</h2>
+          <Box className="inner">
+            {!w.games && <p>Log winners to earn awards.</p>}
+            {awards.map(
+              ([title, name, value]) =>
+                name && (
+                  <div className="list" key={title}>
+                    <div className="mr-auto">
+                      <small>{title}</small>
+                      <b>{name}</b>
+                    </div>
+                    <span>{value}</span>
+                  </div>
+                ),
+            )}
+          </Box>
+        </section>
+        <Played off={off('games')} />
       </div>
-      <Results />
     </Screen>
   );
 }
 export default function Live({ turn }) {
-  const { S, d, open, edit, confirm, lastStep, undoLast } = useApp();
+  const { S, d, open, lastStep, undoLast } = useApp();
   const now = useNow(!S.finished);
   if (S.finished) return <Podium />;
   const sm = E.summarize(S),
     free = E.freePlayers(S),
     queued = S.matches.some((m) => !m.started && !m.done);
-  const waiting = waitingOnYou(S).map((slot) => E.courtLabel(S, slot));
+  const waiting = waitingOnYou(S).map((slot) => E.courtLabel(S, slot)),
+    playing = S.matches.filter((m) => m.started && !m.done).length;
   return (
     <Screen
       bar={
         <nav>
           {[
             ['players', Users, 'Players'],
+            ['games', ListChecks, 'Games'],
             ['stats', ChartNoAxesColumn, 'Stats'],
             ['standings', Trophy, 'Standings'],
           ].map(([type, Icon, label]) => (
-            <button key={type} onClick={() => open(type)}>
+            <button key={type} className={type} onClick={() => open(type)}>
               <Icon />
               {label}
             </button>
@@ -581,100 +633,101 @@ export default function Live({ turn }) {
         </nav>
       }
     >
-      <div className="live-intro row">
-        <h1 tabIndex={-1}>
-          On court<span>.</span>
-        </h1>
-        <span className="sclock" aria-label="Session length">
-          {clockText(Math.floor((now - S.created) / 1000))}
-        </span>
-        <div className="row">
-          <IconButton
-            label={lastStep ? 'Undo: ' + lastStep.text : 'Nothing to undo'}
-            disabled={!lastStep}
-            onClick={() => undoLast()}
-          >
-            <Undo2 />
-          </IconButton>
-          <IconButton label="Shuffle matches" disabled={!queued} onClick={() => open('shuffle')}>
-            <Shuffle />
-          </IconButton>
-          <IconButton label="Manage courts and session" onClick={() => open('courts')}>
-            <Settings2 />
-          </IconButton>
-        </div>
-      </div>
-      <Glance />
-      {turn && (
-        <div role="status" className="resume mb-3">
-          {d.me}, you’re up next on Court {E.courtLabel(S, turn.c)}!
-        </div>
-      )}
-      <div className="attention" role="status">
-        {waiting.length > 0 && (
-          <motion.p key={waiting.join()} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
-            <Play fill="currentColor" />
-            <span>
-              <b>Court{waiting.length > 1 ? 's ' : ' '}{waiting.join(', ')}</b>{' '}
-              {waiting.length > 1 ? 'are' : 'is'} ready. Start when they walk on.
+      <div className={'session courts-' + S.courts.length}>
+        <div className="play">
+          <div className="live-intro row">
+            <h1 tabIndex={-1}>
+              On court<span>.</span>
+            </h1>
+            <span className="sclock" aria-label="Session length">
+              {clockText(Math.floor((now - S.created) / 1000))}
             </span>
-          </motion.p>
-        )}
-      </div>
-      <div className="rows">
-        {S.courts.map((c, i) => (
-          <CourtRow key={i} slot={i + 1} now={now} index={i} />
-        ))}
-      </div>
-      <section className="panel mt-5">
-        <h2>
-          <Armchair /> Resting <span className="counter">{free.length}</span>
-          <small className="ml-auto bench-key">games played</small>
-        </h2>
-        <div className="bench mt-4">
-          {free.map((name) => (
-            <motion.button
-              layout="position"
-              layoutId={'player-' + name}
-              key={name}
-              disabled={!queued}
-              className="resting"
-              onClick={() => open('swap', { name })}
-            >
-              <Avatar name={name} />
-              {name}
-              <small>
-                {sm.per[name].played}
-                <span className="sr-only"> games played</span>
-              </small>
-            </motion.button>
-          ))}
-          {!free.length && (
-            <p>{S.active.length ? 'Everyone is assigned.' : 'Add players to fill the courts.'}</p>
+            <div className="row">
+              <IconButton
+                label={lastStep ? 'Undo: ' + lastStep.text : 'Nothing to undo'}
+                disabled={!lastStep}
+                onClick={() => undoLast()}
+              >
+                <Undo2 />
+              </IconButton>
+              <IconButton label="Shuffle matches" disabled={!queued} onClick={() => open('shuffle')}>
+                <Shuffle />
+              </IconButton>
+              <IconButton label="Manage courts and session" onClick={() => open('courts')}>
+                <Settings2 />
+              </IconButton>
+            </div>
+          </div>
+          <Glance />
+          {turn && (
+            <div role="status" className="resume">
+              {d.me}, you’re up next on Court {E.courtLabel(S, turn.c)}!
+            </div>
           )}
+          {/* Always there, so that the courts under it keep their places. */}
+          <div className={'attention' + (waiting.length ? '' : ' calm')} role="status">
+            <motion.p key={waiting.join()} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {waiting.length > 0 ? (
+                <>
+                  <Play fill="currentColor" />
+                  <span>
+                    <b>
+                      Court{waiting.length > 1 ? 's ' : ' '}
+                      {waiting.join(', ')}
+                    </b>{' '}
+                    {waiting.length > 1 ? 'are' : 'is'} ready to start.
+                  </span>
+                </>
+              ) : (
+                (playing || 'No') + (playing === 1 ? ' game' : ' games') + ' in play.'
+              )}
+            </motion.p>
+          </div>
+          <Box className="rows">
+            {S.courts.map((c, i) => (
+              <CourtRow key={i} slot={i + 1} now={now} index={i} />
+            ))}
+          </Box>
         </div>
-        <p className="mt-4">
-          {S.mode === 'partners' && 'Fresh partners on · '}
-          {sm.allPaired
-            ? 'Everyone has partnered' + (sm.allFaced ? ' and faced each other' : '')
-            : sm.pairMet + ' of ' + sm.pairTotal + ' teammate pairs'}
-        </p>
-        <progress aria-label="Partnership coverage" value={sm.pairMet} max={sm.pairTotal || 1} />
-      </section>
-      <Results />
-      <button
-        className="secondary mt-5 w-full"
-        onClick={() =>
-          confirm(
-            'Finish session?',
-            'Up next matches will be dropped. You can still log winners for games in progress.',
-            'Finish session',
-            () => edit(E.finishSession, 'Session finished', 'end'),
-          )
-        }
-      >
-        <Flag /> Finish session and see podium
-      </button>
+        <div className="aside">
+          <section className="panel rest">
+            <h2>
+              <Armchair /> Resting <span className="counter">{free.length}</span>
+              <small className="ml-auto bench-key">games played</small>
+            </h2>
+            <Box className="bench">
+              {free.map((name) => (
+                <motion.button
+                  layout="position"
+                  layoutId={'player-' + name}
+                  key={name}
+                  disabled={!queued}
+                  className="resting"
+                  onClick={() => open('swap', { name })}
+                >
+                  <Avatar name={name} />
+                  <span>{name}</span>
+                  <small>
+                    {sm.per[name].played}
+                    <span className="sr-only"> games played</span>
+                  </small>
+                </motion.button>
+              ))}
+              {!free.length && (
+                <p>{S.active.length ? 'Everyone is assigned.' : 'Add players to fill the courts.'}</p>
+              )}
+            </Box>
+            <p className="coverage">
+              {S.mode === 'partners' && 'Fresh partners on · '}
+              {sm.allPaired
+                ? 'Everyone has partnered' + (sm.allFaced ? ' and faced each other' : '')
+                : sm.pairMet + ' of ' + sm.pairTotal + ' teammate pairs'}
+            </p>
+            <progress aria-label="Partnership coverage" value={sm.pairMet} max={sm.pairTotal || 1} />
+          </section>
+          <Played />
+        </div>
+      </div>
     </Screen>
   );
 }

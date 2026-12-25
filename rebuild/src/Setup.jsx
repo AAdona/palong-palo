@@ -8,9 +8,8 @@ import {
   Timer,
   Armchair,
   Play,
-  CircleCheck,
 } from 'lucide-react';
-import { useApp, Screen, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
+import { useApp, Screen, Box, Tabs, IconButton, CourtIcon, RosterPick, Toggle, Stepper, MOVE } from './ui';
 import { Artwork } from './Artwork';
 import { courtLabels, newGame, pickedFirst } from './model';
 
@@ -80,9 +79,10 @@ function useOrder({ roster, picked }) {
   return [list, [...shown.filter((n) => roster.includes(n)), ...want.filter((n) => !shown.includes(n))]];
 }
 export default function Setup() {
-  const { d, act, open, confirm, saveError } = useApp();
+  const { d, act, open, confirm } = useApp();
   const { roster, picked, cfg, S } = d;
-  const [labels, setLabels] = useState(cfg.labels);
+  const [labels, setLabels] = useState(cfg.labels),
+    [tab, setTab] = useState('players');
   const [list, players] = useOrder(d);
   const n = picked.length,
     count = cfg.courts,
@@ -99,6 +99,12 @@ export default function Setup() {
     }
   };
   function generate() {
+    try {
+      courtLabels(labels.slice(0, count));
+    } catch {
+      // The number to put right is there. The message says what is wrong with it.
+      setTab('courts');
+    }
     act(
       (a) => {
         a.cfg.labels = [...courtLabels(labels.slice(0, count)), ...labels.slice(count)];
@@ -143,37 +149,39 @@ export default function Setup() {
         </div>
       }
     >
-      <div className="intro">
+      <div className="intro setup-title">
         <div>
           <h1 tabIndex={-1}>
             Session setup<span>.</span>
           </h1>
-          <p>Pick your players and set up the courts.</p>
+          <p>{S && !S.finished ? 'This sets up your next session.' : 'Pick your players and set up the courts.'}</p>
         </div>
-        <Artwork />
+        {S ? (
+          <button
+            className="resume"
+            onClick={() =>
+              act((a) => {
+                a.view = 'schedule';
+              })
+            }
+          >
+            <Play size={18} />
+            {S.finished ? 'Return to podium' : 'Resume session'}
+          </button>
+        ) : (
+          <Artwork />
+        )}
       </div>
-      {S && (
-        <button
-          className="resume row mb-4"
-          onClick={() =>
-            act((a) => {
-              a.view = 'schedule';
-            })
-          }
-        >
-          <Play size={18} />
-          {S.finished ? 'Return to podium' : 'Resume session'}
-          <ArrowRight />
-        </button>
-      )}
-      {S && !S.finished && (
-        <p className="mb-4">
-          This screen sets up your next session. To change the one in progress, resume it and use Players or
-          the court settings.
-        </p>
-      )}
+      <Tabs
+        value={tab}
+        change={setTab}
+        items={[
+          ['players', 'Players', n],
+          ['courts', 'Courts', count],
+        ]}
+      />
       <div className="setup">
-        <section className="panel players">
+        <section className={'panel players' + (tab === 'players' ? '' : ' off')}>
           <div className="row heading">
             <h2>
               <Users /> Players
@@ -198,7 +206,7 @@ export default function Setup() {
               <Pencil size={17} />
             </IconButton>
           </div>
-          <div ref={list} className="picks">
+          <Box ref={list} className="picks">
             {players.map((name) => {
               const selected = picked.includes(name);
               return (
@@ -219,9 +227,9 @@ export default function Setup() {
                 />
               );
             })}
-          </div>
-          {!roster.length && <p className="empty">Add at least four players for doubles.</p>}
-          <div className="picks mt-4">
+            {!roster.length && <p className="empty">Add at least four players for doubles.</p>}
+          </Box>
+          <div className="adders">
             <button className="secondary" onClick={() => open('add')}>
               <UserPlus /> Add player
             </button>
@@ -230,83 +238,83 @@ export default function Setup() {
             </button>
           </div>
         </section>
-        <section className="panel settings">
-          <h2 className="heading">
-            <CourtIcon /> Courts
-          </h2>
-          <h3>Number of courts</h3>
-          <div className="options">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <button
-                key={i}
-                aria-label={i + ' court' + (i > 1 ? 's' : '')}
-                aria-pressed={count === i}
-                onClick={() => setCfg({ courts: i })}
-              >
-                {i}
-              </button>
-            ))}
-          </div>
-          <h3 className="mt-5">Court numbers</h3>
-          <Numbers values={labels.slice(0, count)} change={update} />
-          <h3 className="mt-5">Match by level</h3>
-          <div className="options words" role="group" aria-label="Match by level">
-            {[
-              ['off', 'Off'],
-              ['even', 'Even teams'],
-              ['similar', 'Similar levels'],
-            ].map(([v, text]) => (
-              <button key={v} aria-pressed={cfg.match === v} onClick={() => setCfg({ match: v })}>
-                {text}
-              </button>
-            ))}
-          </div>
-          {cfg.match !== 'off' && (
-            <small className="mt-2">
-              {leveled
-                ? {
-                    even: 'Makes the two teams as equal as it can.',
-                    similar: 'Puts players of the same level together when it can.',
-                  }[cfg.match] +
-                  ' ' +
-                  leveled +
-                  ' of ' +
-                  n +
-                  ' selected players have a level.'
-                : 'Works once your players have levels.'}
-            </small>
-          )}
-          <button className="link self-start" disabled={!roster.length} onClick={() => open('roster')}>
-            Set player levels
-          </button>
-          <div className="timer-option row">
-            <Timer />
-            <div className="mr-auto">
-              <b>Match timer</b>
-              <small>{cfg.minutes ? 'Minutes per match' : 'Optional countdown'}</small>
+        <section className={'panel settings' + (tab === 'courts' ? '' : ' off')}>
+          <div className="row heading">
+            <h2>
+              <CourtIcon /> Courts
+            </h2>
+            <div className="options" role="group" aria-label="Number of courts">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <button
+                  key={i}
+                  aria-label={i + ' court' + (i > 1 ? 's' : '')}
+                  aria-pressed={count === i}
+                  onClick={() => setCfg({ courts: i })}
+                >
+                  {i}
+                </button>
+              ))}
             </div>
-            {cfg.minutes > 0 && (
-              <Stepper
-                value={cfg.minutes}
-                min={1}
-                max={99}
-                label="minutes"
-                change={(minutes) => setCfg({ minutes })}
-              />
-            )}
-            <Toggle
-              label="Match timer"
-              on={!!cfg.minutes}
-              action={() => setCfg({ minutes: cfg.minutes ? 0 : 15 })}
-            />
           </div>
+          <Box className="inner">
+            <h3>Court numbers</h3>
+            <Numbers values={labels.slice(0, count)} change={update} />
+            <div className="row titled">
+              <h3>Match by level</h3>
+              <button className="link" disabled={!roster.length} onClick={() => open('roster')}>
+                Set player levels
+              </button>
+            </div>
+            <div className="options words" role="group" aria-label="Match by level">
+              {[
+                ['off', 'Off'],
+                ['even', 'Even teams'],
+                ['similar', 'Similar levels'],
+              ].map(([v, text]) => (
+                <button key={v} aria-pressed={cfg.match === v} onClick={() => setCfg({ match: v })}>
+                  {text}
+                </button>
+              ))}
+            </div>
+            {cfg.match !== 'off' && (
+              <small className="mt-2">
+                {leveled
+                  ? {
+                      even: 'Makes the two teams as equal as it can.',
+                      similar: 'Puts players of the same level together when it can.',
+                    }[cfg.match] +
+                    ' ' +
+                    leveled +
+                    ' of ' +
+                    n +
+                    ' selected players have a level.'
+                  : 'Works once your players have levels.'}
+              </small>
+            )}
+            <div className="timer-option row">
+              <Timer />
+              <div className="mr-auto">
+                <b>Match timer</b>
+                <small>{cfg.minutes ? 'Minutes per match' : 'Optional countdown'}</small>
+              </div>
+              {cfg.minutes > 0 && (
+                <Stepper
+                  value={cfg.minutes}
+                  min={1}
+                  max={99}
+                  label="minutes"
+                  change={(minutes) => setCfg({ minutes })}
+                />
+              )}
+              <Toggle
+                label="Match timer"
+                on={!!cfg.minutes}
+                action={() => setCfg({ minutes: cfg.minutes ? 0 : 15 })}
+              />
+            </div>
+          </Box>
         </section>
       </div>
-      {!saveError && !d.readError && (
-        <p className="foot">
-          <CircleCheck size={15} /> Changes saved on this device
-        </p>
-      )}
     </Screen>
   );
 }

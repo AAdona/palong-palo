@@ -49,7 +49,14 @@ Everything is at the top of `src/style.css`:
 
 ## Layout
 
-The app is as high as the visible screen (`100dvh`, less than `100vh` while a phone shows its address bar) and the page itself never scrolls. Every screen is a `Screen` (`src/ui.jsx`): the header stays at the top, the main action or the tabs stay at the bottom, and only the middle scrolls. It starts at the top when the screen changes.
+Every page is exactly one screen: as high as the visible part (`100dvh`, less than `100vh` while a phone shows its address bar), with nothing below the edge. Every page is a `Screen` (`src/ui.jsx`): the header stays at the top, the main action or the tabs stay at the bottom, and the page fills what is between them.
+
+- Only long lists scroll, each in its own `Box`. It fades out at the bottom while there is more. A list that fits is not cut off, so players can fly from one list to another.
+- **Wide screens** show the parts of a page side by side: players and courts, the courts with Resting and Played, the recap in three columns. A screen that is higher than it is wide has Resting and Played under the courts.
+- **Phones** (up to 800 px wide) choose a part with `Tabs`: Players or Courts on setup, and Podium, Standings, Awards or Games on the recap. The live page keeps the courts and Resting in view, and Games is a sheet. A part that is not shown is hidden with the class `off`, never removed.
+- Court rows share the height there is, from 90 px to 190 px each.
+- When room is short, extras give way first: the text under the title, the counts, how many pairs have met, and below 600 px the title. The controls never do.
+- The middle itself scrolls when even that does not fit: a phone on its side, text at 200%, an open keyboard.
 
 - While someone types, `src/viewport.js` shrinks the app to the part above the on-screen keyboard. It does nothing while the page is zoomed in, so people can still pan.
 - Below 500 px of height (a phone on its side) the header and the bar are slimmer.
@@ -59,7 +66,7 @@ The app is as high as the visible screen (`100dvh`, less than `100vh` while a ph
 
 Sheets are a stack (`src/stack.js`). An action never closes the sheet it was made in.
 
-- Lists (roster, players, courts, settings, standings) stay open after a change.
+- Lists (roster, players, games, courts, settings, standings) stay open after a change. On a phone they are as high as the screen. The other sheets are one short step and stay near the thumb.
 - A single step (rename, confirm, swap, pick a winner) goes back to where it was opened, at the same scroll position. Covered sheets stay mounted, so nothing that was typed is lost.
 - *Back* appears when there is a sheet underneath. X, Escape and a tap outside close all of them.
 - Starting, finishing or discarding a session changes the screen, so that closes everything.
@@ -75,6 +82,7 @@ Sheets are a stack (`src/stack.js`). An action never closes the sheet it was mad
 | **Matchmaking reveal** | `src/Reveal.jsx` | Plays when the engine makes matches: names lift, teams slide in from their sides, court lines draw, VS stamps in, the court number rises, and an impact ring finishes it. |
 | **Launch** | `src/Launch.jsx` | Court lines draw, a shuttle flies a clear (a true quadratic arc, nose along its path) with a lime trail, and the wordmark lands. |
 | **Box score** | `src/Live.jsx` (`Podium`) | The session recap's totals count up from 0 to the real figure. |
+| **List box** (`Box`) | `src/ui.jsx` | Scrolls and fades only when its list does not fit. |
 | **Bench** | `.bench` | Resting players as compact pills showing their games played. Players fly between bench and court via shared layout ids. |
 | **Win sweep** | `.sweep` | A band in the accent colour crosses the court row when a winner is recorded. |
 | **Picked first** (`useOrder`) | `src/Setup.jsx` | Picked players slide to the top of the setup list, in the order they were picked. Only what is shown changes, never the saved roster. |
@@ -128,6 +136,7 @@ Sheets are a stack (`src/stack.js`). An action never closes the sheet it was mad
   - Nothing clips and the page never scrolls sideways.
   - Long names end in "…".
   - The setup roster drops from three columns to two (its column width is set in `em`).
+  - The tabs of a page wrap to a second line.
   - Panel headings let their links wrap to a second line.
   - The court clock column grows for hour-long games (1:12:08).
   - The setup title keeps a background-coloured halo where it crosses the shuttle artwork.

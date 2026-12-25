@@ -142,7 +142,7 @@ export function ranking(players) {
 /* The same text while the organizer is on the same screen of the same session. */
 export const screenOf = ({ view, S }) => (view === 'setup' ? 'setup' : (S.finished ? 'wrap ' : 'live ') + S.id);
 
-const IN_SESSION = ['players', 'courts', 'court', 'stats', 'details', 'result', 'fix', 'swap', 'standings', 'shuffle'];
+const IN_SESSION = ['players', 'courts', 'court', 'stats', 'details', 'result', 'fix', 'swap', 'standings', 'games', 'shuffle'];
 /* Whether the player, match or court a sheet is about is still there. Asked after every change, because
    drawing a sheet about something that is gone would blank the whole app. */
 export function sheetExists({ type, id, slot, name, other }, d) {

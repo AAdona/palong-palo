@@ -179,8 +179,21 @@ header,
   overflow: hidden auto;
   scroll-padding-block: 16px;
 }
+/* A page is as high as the middle, less a little room above the bar. Only its lists scroll, each in its own
+   box. When the parts that cannot shrink need more room than there is, the middle scrolls after all. */
 .scroll > .wrap {
-  padding-bottom: 28px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.scroll > .wrap::after {
+  content: '';
+  flex: none;
+  height: 4px;
+}
+.scroll > .wrap > .error {
+  margin: 12px 0 0;
 }
 /* In line with each other where scrollbars take up room, and clear of a notch. */
 header,
@@ -329,7 +342,8 @@ h1,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 168px;
+  flex: none;
+  min-height: clamp(60px, 14vh, 168px);
 }
 .intro > div {
   position: relative;
@@ -360,10 +374,20 @@ small,
   filter: drop-shadow(0 8px 10px #04110530);
 }
 .setup {
+  flex: 1 1 0;
+  min-height: 236px;
   display: grid;
-  grid-template-columns: 1.48fr 1fr;
+  grid-template: minmax(0, 1fr) / 1.48fr 1fr;
   gap: 22px;
-  align-items: start;
+}
+.setup > .panel,
+.rest,
+.played,
+.ranks,
+.awards {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .panel,
 dialog {
@@ -423,11 +447,38 @@ h3 {
   width: 17px;
 }
 .picks,
-.numbers,
-.courts {
+.adders,
+.numbers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 12px;
+}
+/* Lists that can be longer than their place. Room for the focus ring, which they cut off once they scroll. */
+.box {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--off) transparent;
+}
+.box[data-scrolls] {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.box[data-more] {
+  mask-image: linear-gradient(to top, transparent, #000 24px);
+}
+/* With few players the tiles use the room, up to a point. */
+.picks {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: minmax(max-content, 74px);
+  align-content: start;
+}
+.adders {
+  flex: none;
+  margin-top: 14px;
 }
 .pick,
 .resting,
@@ -500,17 +551,15 @@ h3 {
 .players .secondary svg {
   color: var(--accent);
 }
-.settings {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
+.settings .heading .options {
+  flex: 1 1 230px;
 }
-@media (min-width: 801px) and (min-height: 720px) {
-  .setup:has(.pick:nth-child(13)) .settings {
-    align-self: start;
-    position: sticky;
-    top: 16px;
-  }
+.titled {
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.titled h3 {
+  margin: 0;
 }
 .options {
   display: flex;
@@ -561,8 +610,8 @@ h3 {
 }
 .timer-option {
   border-top: 1px solid var(--line);
-  margin-top: 23px;
-  padding-top: 20px;
+  margin-top: 14px;
+  padding-top: 14px;
   font-size: 16px;
   gap: 10px;
   flex-wrap: wrap;
@@ -1007,12 +1056,6 @@ dialog[data-step='back'] .pane {
   background: var(--inner);
   border: 1px solid var(--line);
 }
-.courts {
-  gap: 20px;
-}
-.court:only-child {
-  grid-column: 1/-1;
-}
 .court {
   position: relative;
   overflow: hidden;
@@ -1225,6 +1268,10 @@ nav button {
   min-height: 52px;
   border: 1px solid var(--line);
 }
+.result > small {
+  flex: none;
+  white-space: nowrap;
+}
 .result > span {
   margin-right: auto;
 }
@@ -1239,31 +1286,40 @@ nav button {
 .won svg {
   width: 16px;
 }
+/* The steps share the room there is, and never get lower than what stands on them. */
 .podium {
+  flex: 1 0 auto;
   display: flex;
   align-items: flex-end;
   gap: 8px;
   justify-content: center;
   text-align: center;
+  max-height: 380px;
 }
 .podium > div {
-  padding: 20px 10px 8px;
+  padding: 16px 8px 10px;
   flex: 1;
   max-width: 220px;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
+  min-height: 76%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   overflow-wrap: anywhere;
   background: var(--inner);
   border-radius: 18px 18px 0 0;
 }
 .podium > div:first-child {
+  min-height: 100%;
   background: var(--fill);
   color: var(--on-fill);
-  padding-top: 30px;
 }
 .podium > div:nth-child(2) {
-  padding-top: 36px;
+  min-height: 88%;
+}
+.podium b {
+  margin-top: auto;
+  padding-top: 6px;
 }
 .confetti {
   position: fixed;
@@ -1341,9 +1397,6 @@ nav button {
   header .wrap {
     height: 66px;
   }
-  .intro {
-    min-height: 138px;
-  }
   .artwork {
     width: 500px;
   }
@@ -1358,10 +1411,7 @@ nav button {
     padding-block: 8px;
   }
   .heading {
-    margin-bottom: 16px;
-  }
-  .foot {
-    margin-top: 16px;
+    margin-bottom: 10px;
   }
 }
 @media (max-width: 970px) {
@@ -1383,15 +1433,11 @@ nav button {
   }
 }
 @media (max-width: 800px) {
-  .setup,
-  .courts {
-    grid-template-columns: 1fr;
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
   }
   .wrap {
     width: min(620px, 92%);
-  }
-  .intro {
-    min-height: 136px;
   }
   .artwork {
     width: 52%;
@@ -1424,12 +1470,6 @@ nav button {
   .heading {
     margin-bottom: 16px;
   }
-  .settings .heading {
-    margin-bottom: 12px;
-  }
-  .settings {
-    padding-bottom: 24px;
-  }
   .toast-host {
     top: auto;
     bottom: calc(100% - var(--top, 0px) - var(--high, 100dvh) + var(--bar, 0px) + 14px);
@@ -1445,15 +1485,6 @@ nav button {
     background: none;
     min-height: 50px;
   }
-  .live-intro {
-    min-height: 120px;
-  }
-  .live-intro h1 {
-    font-size: 42px;
-  }
-  .live-intro p {
-    font-size: 14px;
-  }
 }
 @media (max-width: 540px) {
   .brand {
@@ -1466,9 +1497,6 @@ nav button {
   .brand span {
     margin-left: 3px;
   }
-  .intro {
-    min-height: 119px;
-  }
   .intro h1 {
     font-size: clamp(32px, 9.4vw, 46px);
   }
@@ -1480,8 +1508,8 @@ nav button {
   .artwork {
     width: 68%;
     right: -4%;
-    height: 92px;
-    top: 10px;
+    height: calc(100% - 16px);
+    top: 8px;
     mask-image: linear-gradient(90deg, transparent 30%, black 60%);
   }
   .panel {
@@ -1512,7 +1540,6 @@ nav button {
   .link {
     font-size: 13px;
   }
-  .picks,
   .numbers {
     gap: 8px;
   }
@@ -1562,6 +1589,16 @@ nav button {
     max-width: 100%;
     border-radius: 22px 22px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* A list is a page of its own, exactly as high as the screen. */
+  dialog.full {
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .full .sheet-head {
+    padding-top: max(10px, env(safe-area-inset-top));
   }
   .list {
     font-size: 14px;
@@ -1616,9 +1653,6 @@ nav button {
   .secondary {
     font-size: 13px;
   }
-  .live-intro p {
-    max-width: 150px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .flight .mark {
@@ -1644,7 +1678,7 @@ nav button {
 /* ===================== Electric Arena: live dashboard ===================== */
 .live-intro {
   min-height: 0;
-  padding: 14px 0 10px;
+  padding-top: 12px;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -1668,7 +1702,6 @@ nav button {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin-bottom: 10px;
 }
 .stat {
   background: var(--surface);
@@ -1699,8 +1732,8 @@ nav button {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 10px;
-  padding: 9px 12px;
+  min-height: 38px;
+  padding: 8px 12px;
   border-radius: 10px;
   font-size: 14px;
   color: var(--text);
@@ -1714,8 +1747,16 @@ nav button {
   height: 14px;
   color: var(--hot);
 }
+.attention.calm p {
+  color: var(--muted);
+  background: var(--surface);
+}
+/* Two courts get high rows, five get low ones, and they only scroll when even those do not fit. */
 .rows {
+  --row: 136px;
   display: grid;
+  flex: 0 1 auto;
+  grid-auto-rows: minmax(90px, var(--row));
   gap: 8px;
 }
 .crow {
@@ -1723,12 +1764,11 @@ nav button {
   /* The action column grows for an hour-long clock (1:02:09) or large text. */
   grid-template-columns: 44px minmax(0, 1fr) minmax(60px, auto);
   gap: 10px;
-  align-items: center;
 }
 .cnum {
   flex-direction: column;
   gap: 2px;
-  min-height: 96px;
+  min-height: 90px;
   padding: 0;
   border-radius: 8px;
   color: var(--text);
@@ -1753,7 +1793,8 @@ nav button {
 }
 .mini {
   position: relative;
-  height: 96px;
+  /* Two names of 44 px, and the lines around them. */
+  min-height: 90px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-radius: 6px;
@@ -1802,11 +1843,11 @@ nav button {
   display: none;
 }
 .side {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: grid;
+  /* Each name has its whole quarter of the court to tap. */
+  grid-template: 1fr 1fr / minmax(0, 1fr);
   min-width: 0;
-  padding: 2px 4px;
+  padding: 0 4px;
   position: relative;
   z-index: 1;
 }
@@ -1849,11 +1890,13 @@ nav button {
 .live .who:focus-visible {
   outline-color: var(--live-a);
 }
+/* In the middle of the net, where no name is. */
 .mscore {
   position: absolute;
   left: 50%;
-  top: 4px;
-  translate: -50% 0;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
   z-index: 2;
   padding: 1px 7px;
   border-radius: 6px;
@@ -1892,6 +1935,7 @@ nav button {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
 }
 .ctime {
@@ -1931,19 +1975,6 @@ nav button {
   }
   .act:hover:enabled {
     border-color: var(--accent);
-  }
-}
-@media (min-width: 900px) {
-  .rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 22px;
-  }
-  .mini,
-  .cnum {
-    height: 104px;
-  }
-  .who {
-    font-size: 16px;
   }
 }
 @media (max-width: 370px) {
@@ -2220,6 +2251,7 @@ nav button {
   .picks {
     /* Three columns on a phone at normal text size; two when the phone's text is set large. */
     grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr));
+    grid-auto-rows: minmax(max-content, 60px);
     gap: 6px;
   }
   .pick {
@@ -2246,12 +2278,10 @@ nav button {
   }
 }
 .bench {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 6px;
-}
-.bench > p {
-  grid-column: 1/-1;
 }
 .resting {
   min-height: 44px;
@@ -2261,6 +2291,12 @@ nav button {
   color: var(--text);
   font-size: 14px;
   line-height: 1.1;
+  max-width: 100%;
+}
+.resting span:not(.avatar, .sr-only) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .resting .avatar {
   width: 26px;
@@ -2269,6 +2305,7 @@ nav button {
 }
 .resting small {
   margin-left: auto;
+  padding-inline: 2px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -2417,28 +2454,362 @@ header .wrap {
   }
 }
 
+/* ===================== One screen per page ===================== */
+/* Which part of a page is shown on a phone. On a wide screen all of them are. */
+.tabs {
+  display: none;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.tabs button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding-inline: 6px;
+  border-radius: 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.tabs small {
+  font-variant-numeric: tabular-nums;
+}
+.tabs [aria-pressed='true'],
+.tabs [aria-pressed='true'] small {
+  color: var(--accent);
+}
+.tabs [aria-pressed='true'] {
+  background: var(--selected);
+}
+.inner .list:focus-visible {
+  outline-offset: -3px;
+}
+.intro .resume {
+  position: relative;
+  flex: none;
+  width: auto;
+}
+.panel > h2 {
+  flex: none;
+  margin-bottom: 12px;
+}
+
+/* A session: the courts, and next to them (or under them on a phone) who is resting and what was played. */
+.session {
+  flex: 1 1 0;
+  min-height: 384px;
+  display: flex;
+  gap: 22px;
+}
+.play,
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.play {
+  flex: 1 1 0;
+}
+.play > *:not(.rows) {
+  flex: none;
+}
+.aside {
+  flex: 0 0 340px;
+  padding-top: 12px;
+}
+/* Who is resting comes first. The played games take what is left. */
+.rest {
+  flex: 0 1 auto;
+  min-height: 132px;
+}
+.rest .bench {
+  flex: 0 1 auto;
+}
+.coverage {
+  margin: 12px 0 8px;
+  font-size: 14px;
+}
+.rest progress,
+.coverage {
+  flex: none;
+}
+.played {
+  flex: 1 0 164px;
+}
+
+/* The recap. */
+.recap {
+  flex: 1 1 0;
+  min-height: 400px;
+  display: grid;
+  gap: 14px 22px;
+  grid-template: auto auto auto minmax(0, 1fr) / 1.1fr 1fr 1fr;
+  grid-template-areas: 'title box box' 'open open open' 'top ranks games' 'awards ranks games';
+}
+.recap .intro {
+  grid-area: title;
+}
+.recap .boxscore {
+  grid-area: box;
+  align-self: center;
+}
+.recap .rows {
+  --row: 104px;
+  grid-area: open;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.winners {
+  grid-area: top;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ranks {
+  grid-area: ranks;
+}
+.awards {
+  grid-area: awards;
+}
+.recap .played {
+  grid-area: games;
+}
+
+@media (min-width: 801px) {
+  /* While games are without a winner, the podium takes the room of the awards: they are not final yet. */
+  .recap:has(.rows) .awards {
+    display: none;
+  }
+  .recap:has(.rows) .winners {
+    grid-row: 3 / 5;
+  }
+  .session .rows {
+    --row: 190px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+  }
+  .courts-1 .rows,
+  .courts-2 .rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .courts-1 .who,
+  .courts-2 .who {
+    font-size: 20px;
+  }
+  /* The played games are on the page already. */
+  nav .games {
+    display: none;
+  }
+  .numbers:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .boxscore > div:nth-child(n) {
+    grid-column: auto;
+  }
+  .boxscore {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+/* How many pairs have met is in Stats too. */
+@media (min-width: 801px) and (max-height: 680px) {
+  .coverage,
+  .rest progress {
+    display: none;
+  }
+}
+/* A screen that is higher than it is wide has the room under the courts. */
+@media (min-width: 801px) and (max-aspect-ratio: 1/1) {
+  .session {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .play {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .aside {
+    flex: 1 0 200px;
+    flex-direction: row;
+    gap: 22px;
+    padding: 0;
+  }
+  .rest,
+  .played {
+    flex: 1 1 0;
+  }
+}
+@media (max-width: 800px) {
+  .tabs {
+    display: flex;
+  }
+  .off {
+    display: none !important;
+  }
+  .setup .players h2,
+  .setup .settings h2 svg {
+    display: none;
+  }
+  .session {
+    flex-direction: column;
+    gap: 10px;
+    min-height: 330px;
+  }
+  .play {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .session .rows {
+    --row: 190px;
+  }
+  /* The counts take one line, and they go where the courts need the room more. */
+  .stat {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 5px;
+    padding: 6px 4px;
+  }
+  .stat b {
+    font-size: 20px;
+  }
+  .stat span {
+    margin: 0;
+  }
+  .courts-4 .glance,
+  .courts-5 .glance {
+    display: none;
+  }
+  .aside {
+    flex: 1 0 196px;
+    padding: 0;
+  }
+  .aside .played {
+    display: none;
+  }
+  .rest {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-block: 12px;
+  }
+  .rest .bench {
+    flex: 1 1 0;
+  }
+  .rest h2 {
+    margin-bottom: 8px;
+    font-size: 19px;
+  }
+  .recap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .recap .intro {
+    min-height: 64px;
+  }
+  .recap .boxscore {
+    flex: none;
+    align-self: stretch;
+  }
+  /* Games without a winner come first. The totals follow when the last one is in. */
+  .recap .rows {
+    min-height: 104px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recap:has(.rows) .boxscore {
+    display: none;
+  }
+  .settings .heading {
+    margin-bottom: 10px;
+  }
+  .numbers label {
+    min-height: 46px;
+  }
+  .intro .resume svg {
+    display: none;
+  }
+  .podium strong {
+    font-size: 15px;
+  }
+  .recap .panel,
+  .winners {
+    flex: 1 1 0;
+  }
+  .winners {
+    justify-content: flex-end;
+  }
+}
+/* A phone with the bars of its browser, and smaller ones. */
+@media (max-width: 800px) and (max-height: 760px) {
+  .setup-title:not(:has(.resume)) p,
+  .glance,
+  .coverage,
+  .rest progress {
+    display: none;
+  }
+  .setup-title,
+  .recap .intro {
+    min-height: 52px;
+  }
+  .aside {
+    flex-basis: 142px;
+  }
+  .rest {
+    padding-block: 10px 6px;
+  }
+  .setup .settings {
+    padding-block: 10px 8px;
+  }
+  .setup .settings .heading {
+    margin-bottom: 6px;
+  }
+  .recap:has(.rows) .podium svg,
+  .recap:has(.rows) .winners > p {
+    display: none;
+  }
+}
+/* The smallest ones: the tabs name the page, and each court says that it is ready. */
+@media (max-width: 800px) and (max-height: 600px) {
+  .setup-title:not(:has(.resume)) ~ .tabs,
+  .recap .tabs {
+    margin-top: 12px;
+  }
+  .setup-title p {
+    display: none;
+  }
+  .session .rows {
+    gap: 6px;
+  }
+  .setup-title:not(:has(.resume)),
+  .recap .intro {
+    position: absolute;
+    min-height: 0;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .attention,
+  .podium svg,
+  .winners > p {
+    display: none;
+  }
+}
 /* A phone held sideways: the room goes to the middle. */
 @media (max-height: 500px) {
   header .wrap {
     height: 50px;
   }
-  .intro {
-    min-height: 78px;
-  }
-  .intro h1,
   .live-intro h1 {
     font-size: 32px;
   }
-  .intro p {
-    margin-top: 4px;
-    font-size: 14px;
-  }
-  .artwork {
-    top: 0;
-    height: 78px;
-  }
   .live-intro {
-    padding: 6px 0;
+    padding-top: 6px;
   }
   .bar > .wrap {
     padding-block: 4px max(4px, env(safe-area-inset-bottom));
@@ -2488,15 +2859,31 @@ header .wrap {
     border-color 0.3s !important;
 }
 
-/* On paper there is no screen to fill. */
+/* On paper there is no screen to fill, and nothing to scroll. */
 @media print {
   html,
   #app,
-  .scroll {
+  .scroll,
+  .box[data-scrolls] {
     overflow: visible;
+  }
+  .box[data-more] {
+    mask-image: none;
   }
   #app {
     position: static;
+  }
+  #app,
+  .scroll > .wrap {
     height: auto;
+  }
+  .box,
+  .panel,
+  .setup,
+  .session,
+  .recap,
+  .play,
+  .aside {
+    flex: none;
   }
 }
